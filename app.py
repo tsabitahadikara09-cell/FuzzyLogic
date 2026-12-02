@@ -6,6 +6,7 @@ from modules.fuzzy_logic import (
     run_fuzzy_inference,
     plot_input_membership,
     plot_output_membership,
+    plot_rule_inference,
     RULES,
 )
 
@@ -315,6 +316,55 @@ if result is not None:
             f"**Hasil centroid:** {result['crisp']:.6f} pada domain fan speed 0–3. "
             f"Kategori dengan derajat keanggotaan terbesar: **{result['label']}**."
         )
+
+
+# ------------------------- Rule inference tabs --------------------------
+if result is not None:
+    st.write("")
+    st.markdown(
+        "<div class='panel'>"
+        "<div class='panel-title'><span>▥</span> Grafik Inferensi per Aturan (Aturan Aktif)</div>",
+        unsafe_allow_html=True,
+    )
+    active_rules = result["active_rules"]
+
+    if not active_rules:
+        st.info("Tidak ada aturan yang aktif untuk kombinasi input ini.")
+    else:
+        # Each active rule gets its own tab; the three plots are shown side by side.
+        tab_labels = [
+            f"{item['rule']}  |  α = {item['alpha']:.2f}"
+            for item in active_rules
+        ]
+        rule_tabs = st.tabs(tab_labels)
+
+        for tab, item in zip(rule_tabs, active_rules):
+            with tab:
+                st.markdown(
+                    f"**{item['rule']}** &nbsp; "
+                    f"IF Temperature = **{item['temperature_set']}** "
+                    f"AND Humidity = **{item['humidity_set']}** "
+                    f"THEN Fan = **{item['fan_set']}** "
+                    f"(α = **{item['alpha']:.2f}**)",
+                    unsafe_allow_html=True,
+                )
+                chart_cols = st.columns(3, gap="small")
+
+                for chart_col, variable in zip(
+                    chart_cols, ["temperature", "humidity", "fan"]
+                ):
+                    with chart_col:
+                        fig = plot_rule_inference(
+                            rule=item,
+                            variable=variable,
+                            temperature=float(temperature),
+                            humidity=float(humidity),
+                        )
+                        st.pyplot(fig, use_container_width=True)
+                        plt.close(fig)
+
+    st.markdown("</div>", unsafe_allow_html=True)
+
 
 st.caption(
     "Metode: Mamdani Max–Min dan Centroid. Bentuk membership function mengikuti grafik IMF/OMF "
