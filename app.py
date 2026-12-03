@@ -13,8 +13,7 @@ from modules.fuzzy_logic import (
 # Page configuration
 # ---------------------------------------------------------------------
 st.set_page_config(
-    page_title="Fuzzy Logic Controller | Intelligent Systems Lab",
-    page_icon="🧠",
+    page_title="Dasar Sistem Cerdas",
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -238,16 +237,12 @@ st.markdown(
 # ---------------------------------------------------------------------
 with st.sidebar:
     st.markdown(
-        "<div style='text-align:center;font-size:43px;margin-top:8px'>🧠</div>",
-        unsafe_allow_html=True,
-    )
-    st.markdown(
-        "<div class='brand-title'>Intelligent<br>Systems Lab</div>",
+        "<div class='brand-title'>Dasar<br>Sistem Cerdas</div>",
         unsafe_allow_html=True,
     )
     st.markdown("<hr>", unsafe_allow_html=True)
     st.markdown(
-        "<div class='brand-sub'>EB4504 – Fundamentals of Intelligent Systems</div>",
+        "<div class='brand-sub'>Tsabitah PMPA - 5023241047</div>",
         unsafe_allow_html=True,
     )
     st.write("")
@@ -266,11 +261,6 @@ with st.sidebar:
     )
     st.markdown("<div style='height:28vh'></div>", unsafe_allow_html=True)
     st.markdown("<hr>", unsafe_allow_html=True)
-    st.markdown(
-        "<div class='brand-sub'>Biomedical Engineering Department<br>"
-        "Institut Teknologi Sepuluh Nopember</div>",
-        unsafe_allow_html=True,
-    )
 
 # ---------------------------------------------------------------------
 # Header
