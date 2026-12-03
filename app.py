@@ -250,11 +250,11 @@ with st.sidebar:
         """
         <div style="padding:9px 12px;border:1px solid #55738B;border-radius:10px;
                     background:#1B405D;font-weight:700;margin-bottom:8px">
-            🏠 &nbsp; Overview
+             &nbsp; Overview
         </div>
         <div style="padding:10px 12px;border-radius:10px;
                     background:#079783;font-weight:800">
-            ⚙️ &nbsp; Fuzzy Logic
+             &nbsp; Fuzzy Logic
         </div>
         """,
         unsafe_allow_html=True,
@@ -268,7 +268,7 @@ with st.sidebar:
 st.markdown(
     """
     <div class="hero">
-      <div class="hero-icon">❄️</div>
+      <div class="hero-icon"></div>
       <div>
         <h1>Fuzzy Logic Controller</h1>
         <p>AC Fan Speed Prediction</p>
@@ -297,7 +297,7 @@ input_col1, input_col2, run_col, reset_col = st.columns(
 )
 with input_col1:
     temperature = st.number_input(
-        "🌡️ Temperature (°C)",
+        " Temperature (°C)",
         min_value=0.0,
         max_value=50.0,
         step=0.1,
@@ -305,7 +305,7 @@ with input_col1:
     )
 with input_col2:
     humidity = st.number_input(
-        "💧 Humidity (%)",
+        " Humidity (%)",
         min_value=0.0,
         max_value=100.0,
         step=1.0,
@@ -352,7 +352,7 @@ rule_df.index.name = "Temperature"
 with rule_col:
     with st.container(border=True):
         st.markdown(
-            "<div class='panel-heading'><span>▦</span> Fuzzy Rule Table</div>",
+            "<div class='panel-heading'><span> Fuzzy Rule Table</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -369,7 +369,7 @@ with rule_col:
 with temp_col:
     with st.container(border=True):
         st.markdown(
-            "<div class='panel-heading'><span>🌡</span> Temperature Membership Function</div>",
+            "<div class='panel-heading'><span> Temperature Membership Function</div>",
             unsafe_allow_html=True,
         )
         fig = plot_input_membership("temperature", float(temperature))
@@ -379,7 +379,7 @@ with temp_col:
 with hum_col:
     with st.container(border=True):
         st.markdown(
-            "<div class='panel-heading'><span>💧</span> Humidity Membership Function</div>",
+            "<div class='panel-heading'><span> Humidity Membership Function</div>",
             unsafe_allow_html=True,
         )
         fig = plot_input_membership("humidity", float(humidity))
@@ -389,7 +389,7 @@ with hum_col:
 with fan_col:
     with st.container(border=True):
         st.markdown(
-            "<div class='panel-heading'><span>❄</span> Fan Speed Membership Function</div>",
+            "<div class='panel-heading'><span> Fan Speed Membership Function</div>",
             unsafe_allow_html=True,
         )
         fig = plot_input_membership("fan")
@@ -402,7 +402,7 @@ with fan_col:
 st.write("")
 with st.container(border=True):
     st.markdown(
-        "<div class='section-heading'>▱ &nbsp; Mamdani Inference Process</div>",
+        "<div class='section-heading'> &nbsp; Mamdani Inference Process</div>",
         unsafe_allow_html=True,
     )
     steps = st.columns(4, gap="medium")
@@ -432,7 +432,7 @@ out_col, result_col, degree_col = st.columns(
 with out_col:
     with st.container(border=True):
         st.markdown(
-            "<div class='panel-heading'><span>▥</span> Output / Inference Visualization</div>",
+            "<div class='panel-heading'><span> Output / Inference Visualization</div>",
             unsafe_allow_html=True,
         )
         fig = plot_output_membership(result)
@@ -442,7 +442,7 @@ with out_col:
 with result_col:
     with st.container(border=True):
         st.markdown(
-            "<div class='result-header'>❄ &nbsp; Predicted Fan Speed</div>",
+            "<div class='result-header'> Predicted Fan Speed</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -456,18 +456,18 @@ with result_col:
             item["rule"] for item in result["active_rules"]
         ) or "None"
         st.markdown(
-            f"<div class='info-row'>▤ &nbsp; <b>Active Rules</b> : {active_text}</div>",
+            f"<div class='info-row'> <b>Active Rules</b> : {active_text}</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
-            "<div class='info-row'>⚙ &nbsp; <b>Defuzzification</b> : Centroid</div>",
+            "<div class='info-row'> <b>Defuzzification</b> : Centroid</div>",
             unsafe_allow_html=True,
         )
 
 with degree_col:
     with st.container(border=True):
         st.markdown(
-            "<div class='panel-heading'><span>▦</span> Input Membership Degrees</div>",
+            "<div class='panel-heading'><span> Input Membership Degrees</div>",
             unsafe_allow_html=True,
         )
         st.markdown(
@@ -505,7 +505,7 @@ with degree_col:
 st.write("")
 with st.container(border=True):
     st.markdown(
-        "<div class='section-heading'>▥ &nbsp; Grafik Inferensi per Aturan (Aturan Aktif)</div>",
+        "<div class='section-heading'> &nbsp; Grafik Inferensi per Aturan (Aturan Aktif)</div>",
         unsafe_allow_html=True,
     )
 
