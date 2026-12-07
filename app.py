@@ -1,6 +1,13 @@
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
+import numpy as np
+
+from modules.fuzzy_clustering import (
+    FEATURE_LABELS,
+    load_heart_disease_data,
+    run_clustering,
+)
 
 from modules.fuzzy_logic import (
     run_fuzzy_inference,
@@ -56,6 +63,19 @@ html, body, [class*="css"] { font-family: 'Inter', sans-serif; }
 }
 [data-testid="stSidebar"] * { color: #EAF6F7 !important; }
 [data-testid="stSidebar"] hr { border-color: #326171 !important; }
+[data-testid="stSidebar"] div[role="radiogroup"] { gap: 10px; }
+[data-testid="stSidebar"] div[role="radiogroup"] label {
+    background:#12384F !important;border:1px solid #326174 !important;
+    border-radius:10px !important;padding:10px 12px !important;min-height:42px;
+}
+[data-testid="stSidebar"] div[role="radiogroup"] label:has(input:checked) {
+    background:linear-gradient(90deg,#079783,#087F86) !important;
+    border-color:#16B6A4 !important;
+}
+[data-testid="stSidebar"] div[role="radiogroup"] label > div:first-child {
+    display:none !important;
+}
+
 .brand-title { color:#FFFFFF; font-size:1.48rem; font-weight:800; line-height:1.15; text-align:center; }
 .brand-sub { color:#B9D2DC; font-size:.84rem; line-height:1.45; }
 .hero { padding:2px 0 12px; }
@@ -128,7 +148,226 @@ div[data-testid="stNumberInput"] button { background:#12384A !important; color:#
 """, unsafe_allow_html=True)
 
 # ---------------------------------------------------------------------
-# Sidebar and header
+# ---------------------------------------------------------------------
+
+# ---------------------------------------------------------------------
+# Fuzzy Clustering frontend helpers (all UI remains in app.py)
+# ---------------------------------------------------------------------
+FCM_NAVY = "#0C2233"
+FCM_PANEL = "#102B3D"
+FCM_TEXT = "#EAF6F7"
+FCM_MUTED = "#C7DCE2"
+FCM_COLORS = ["#EF4444", "#F59E0B", "#22C55E"]
+
+@st.cache_data(show_spinner=False)
+def cached_dataset():
+    return load_heart_disease_data()
+
+
+def plot_scatter(data, x_col, y_col, labels=None, n_clusters=3):
+    fig, ax = plt.subplots(figsize=(7.0, 4.8), dpi=120)
+    fig.patch.set_facecolor(FCM_NAVY)
+    ax.set_facecolor(FCM_PANEL)
+
+    if labels is None:
+        ax.scatter(data[x_col], data[y_col], s=34, color="#168BD2",
+                   alpha=0.9, edgecolors="none")
+        title = f"Data ({FEATURE_LABELS.get(x_col, x_col)} vs {FEATURE_LABELS.get(y_col, y_col)})"
+    else:
+        labels = np.asarray(labels)
+        for cluster in range(n_clusters):
+            mask = labels == cluster
+            if mask.any():
+                ax.scatter(
+                    data.loc[mask, x_col], data.loc[mask, y_col],
+                    s=35, color=FCM_COLORS[cluster % len(FCM_COLORS)],
+                    alpha=0.92, edgecolors="none", label=f"Cluster {cluster}"
+                )
+        ax.legend(facecolor="#0B2030", edgecolor="#426273", labelcolor=FCM_TEXT)
+        title = f"Hasil Fuzzy C-Means (c = {n_clusters})"
+
+    ax.set_title(title, color=FCM_TEXT, fontsize=11, fontweight="bold", pad=10)
+    ax.set_xlabel(FEATURE_LABELS.get(x_col, x_col), color=FCM_TEXT)
+    ax.set_ylabel(FEATURE_LABELS.get(y_col, y_col), color=FCM_TEXT)
+    ax.tick_params(colors=FCM_MUTED)
+    ax.grid(True, color="#355565", alpha=0.42)
+    for spine in ax.spines.values():
+        spine.set_color("#5B7D8A")
+    fig.tight_layout()
+    return fig
+
+
+def _reset_clustering_state():
+    for key in (
+        "fcm_x", "fcm_y", "fcm_c", "fcm_m",
+        "fcm_result", "fcm_signature"
+    ):
+        st.session_state.pop(key, None)
+
+
+def render_clustering_page():
+    st.markdown("""
+    <style>
+    .fc-title{color:#F0FAFC;font-size:2.1rem;font-weight:800;margin:0;line-height:1.15}
+    .fc-subtitle{color:#B9D2DC;font-size:1.05rem;margin:4px 0 20px}
+    .fc-section{color:#42D6C2;font-size:1.08rem;font-weight:800;margin-bottom:10px}
+    .fc-chart-title{color:#EAF6F7;font-size:1rem;font-weight:750;margin-bottom:8px}
+    div[data-testid="stVerticalBlockBorderWrapper"]{
+      background:#0C2233!important;border:1px solid #287080!important;
+      border-radius:14px;padding:12px 14px}
+    div[data-testid="stTabs"] [data-baseweb="tab-list"]{
+      background:#0B2030!important;border-bottom:1px solid #285061!important;gap:8px}
+    div[data-testid="stTabs"] button{color:#BBD1D9!important;font-weight:700}
+    div[data-testid="stTabs"] button[aria-selected="true"]{
+      color:#5CE5D0!important;border-bottom-color:#20BFAE!important}
+    div[data-testid="stSelectbox"] div[data-baseweb="select"]>div,
+    div[data-testid="stNumberInput"] input{
+      background:#102B3D!important;color:#F0FAFC!important;border-color:#326174!important}
+    .stButton>button{background:#102D40!important;border:1px solid #326174!important;
+      color:#EAF6F7!important;border-radius:10px;min-height:42px;font-weight:700}
+    .stButton>button[kind="primary"]{
+      background:linear-gradient(90deg,#079783,#087F86)!important;
+      border-color:#16B6A4!important;color:#fff!important}
+    </style>
+    <div class="fc-title">Fuzzy Clustering</div>
+    <div class="fc-subtitle">Fuzzy C-Means (FCM) pada UCI Heart Disease</div>
+    """, unsafe_allow_html=True)
+
+    try:
+        df = cached_dataset()
+    except Exception as exc:
+        st.error(str(exc))
+        st.info("Pastikan Streamlit Cloud memiliki akses internet untuk mengambil dataset UCI.")
+        st.stop()
+
+    features = ["thalach", "oldpeak", "age", "trestbps", "chol", "ca"]
+    features = [f for f in features if f in df.columns]
+
+    with st.container(border=True):
+        st.markdown('<div class="fc-section">Pengaturan Clustering</div>', unsafe_allow_html=True)
+        c = st.columns([1.45, 1, 1, .9, .9], gap="medium")
+        with c[0]:
+            st.selectbox("Dataset", ["UCI Heart Disease (Cleveland)"], key="fcm_dataset")
+        with c[1]:
+            x_col = st.selectbox(
+                "Fitur X", features,
+                index=features.index("thalach") if "thalach" in features else 0,
+                format_func=lambda x: FEATURE_LABELS.get(x, x),
+                key="fcm_x"
+            )
+        with c[2]:
+            ys = [f for f in features if f != x_col]
+            y_default = "oldpeak" if "oldpeak" in ys else ys[0]
+            if st.session_state.get("fcm_y") not in ys:
+                st.session_state["fcm_y"] = y_default
+            y_col = st.selectbox(
+                "Fitur Y", ys, index=ys.index(y_default),
+                format_func=lambda x: FEATURE_LABELS.get(x, x),
+                key="fcm_y"
+            )
+        with c[3]:
+            n_clusters = st.number_input(
+                "Jumlah Cluster (c)", min_value=2, max_value=8,
+                value=3, step=1, key="fcm_c"
+            )
+        with c[4]:
+            fuzzifier = st.number_input(
+                "Fuzzifier (m)", min_value=1.1, max_value=5.0,
+                value=2.0, step=0.1, key="fcm_m"
+            )
+        run_col, reset_col = st.columns([2, 1], gap="medium")
+        with run_col:
+            run = st.button("Run Clustering", type="primary", use_container_width=True)
+        with reset_col:
+            st.button(
+                "Reset",
+                use_container_width=True,
+                on_click=_reset_clustering_state,
+            )
+
+    signature = (x_col, y_col, int(n_clusters), float(fuzzifier))
+    if run or "fcm_result" not in st.session_state:
+        try:
+            with st.spinner("Menjalankan Fuzzy C-Means..."):
+                st.session_state["fcm_result"] = run_clustering(
+                    df, x_col, y_col, int(n_clusters), float(fuzzifier)
+                )
+                st.session_state["fcm_signature"] = signature
+        except Exception as exc:
+            st.error(f"Clustering gagal: {exc}")
+            st.stop()
+
+    result = st.session_state["fcm_result"]
+    if st.session_state.get("fcm_signature") != signature:
+        st.warning("Pengaturan berubah. Klik Run Clustering untuk memperbarui hasil.")
+        result = None
+
+    tab_result, tab_membership, tab_centers = st.tabs(
+        ["Hasil Clustering", "Membership Matrix", "Pusat Cluster"]
+    )
+    with tab_result:
+        if result is None:
+            st.info("Klik Run Clustering untuk menghitung ulang hasil.")
+        else:
+            left, right = st.columns(2, gap="large")
+            with left:
+                with st.container(border=True):
+                    st.markdown(
+                        f'<div class="fc-chart-title">Data ({FEATURE_LABELS.get(x_col, x_col)} vs {FEATURE_LABELS.get(y_col, y_col)})</div>',
+                        unsafe_allow_html=True
+                    )
+                    fig = plot_scatter(result["data"], x_col, y_col)
+                    st.pyplot(fig, use_container_width=True)
+                    plt.close(fig)
+            with right:
+                with st.container(border=True):
+                    st.markdown(
+                        f'<div class="fc-chart-title">Hasil Fuzzy C-Means (c = {int(n_clusters)})</div>',
+                        unsafe_allow_html=True
+                    )
+                    fig = plot_scatter(
+                        result["data"], x_col, y_col,
+                        result["labels"], int(n_clusters)
+                    )
+                    st.pyplot(fig, use_container_width=True)
+                    plt.close(fig)
+            st.caption(
+                f"Jumlah data: {len(result['data'])} | Iterasi: {result['iterations']} | "
+                f"Objective function: {result['objective']:.5f}"
+            )
+
+    with tab_membership:
+        if result is None:
+            st.info("Jalankan clustering terlebih dahulu.")
+        else:
+            matrix = pd.DataFrame(
+                result["membership"].T,
+                columns=[f"Cluster {i}" for i in range(int(n_clusters))]
+            )
+            matrix.insert(0, "Data", np.arange(1, len(matrix) + 1))
+            st.markdown("**Matriks derajat keanggotaan setiap data pada setiap cluster.**")
+            st.dataframe(matrix.round(5), use_container_width=True, height=420)
+            st.download_button(
+                "Download Membership Matrix (CSV)",
+                matrix.to_csv(index=False).encode("utf-8"),
+                "fuzzy_membership_matrix.csv",
+                "text/csv"
+            )
+
+    with tab_centers:
+        if result is None:
+            st.info("Jalankan clustering terlebih dahulu.")
+        else:
+            centers = pd.DataFrame(
+                result["centers"],
+                columns=[FEATURE_LABELS.get(x_col, x_col), FEATURE_LABELS.get(y_col, y_col)]
+            )
+            centers.insert(0, "Cluster", [f"Cluster {i}" for i in range(int(n_clusters))])
+            st.markdown("**Koordinat pusat cluster pada skala fitur asli.**")
+            st.dataframe(centers.round(4), hide_index=True, use_container_width=True)
+
+
+# Sidebar navigation: only the two requested pages
 # ---------------------------------------------------------------------
 with st.sidebar:
     st.markdown(
@@ -141,79 +380,23 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
     st.markdown("<hr>", unsafe_allow_html=True)
-
-    st.markdown("<div class='sidebar-kicker'>Identitas</div>", unsafe_allow_html=True)
     st.markdown(
-        """
-        <div class="sidebar-card">
-            <div class="sidebar-card-title">Informasi Mahasiswa</div>
-            <div class="sidebar-line">Tsabitah PMPA</div>
-            <div class="sidebar-line">NIM: 5023241047</div>
-            <div class="sidebar-line">Teknik Biomedik – ITS</div>
-        </div>
-        """,
+        "<div class='brand-sub' style='margin-bottom:12px;'>"
+        "Tsabitah PMPA - 5023241047</div>",
         unsafe_allow_html=True,
     )
-
-    st.markdown("<div class='sidebar-kicker'>Navigasi</div>", unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div style="padding:9px 12px;border:1px solid #55738B;border-radius:10px;
-                    background:#1B405D;font-weight:700;margin-bottom:8px;">
-            Overview
-        </div>
-        <div style="padding:10px 12px;border-radius:10px;background:#079783;
-                    border:1px solid #16B6A4;font-weight:800;">
-            Fuzzy Logic
-            <span style="float:right;font-size:.68rem;color:#DDFBFA;">AKTIF</span>
-        </div>
-        """,
-        unsafe_allow_html=True,
+    selected_page = st.radio(
+        "Navigasi",
+        ["Fuzzy Logic", "Fuzzy Clustering"],
+        index=0,
+        label_visibility="collapsed",
+        key="selected_page",
     )
 
-    st.markdown("<div class='sidebar-kicker'>Informasi Sistem</div>", unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="sidebar-card">
-            <div class="sidebar-card-title">Fuzzy Logic Controller</div>
-            <div class="sidebar-line">Metode: Mamdani Max–Min</div>
-            <div class="sidebar-line">Defuzzifikasi: Centroid</div>
-            <div class="sidebar-line">Input: Temperature dan Humidity</div>
-            <div class="sidebar-line">Output: Prediksi Fan Speed AC</div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown("<div class='sidebar-kicker'>Alur Inferensi</div>", unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="sidebar-card">
-            <div class="sidebar-step"><span class="sidebar-step-no">01</span><span>Fuzzification</span></div>
-            <div class="sidebar-step"><span class="sidebar-step-no">02</span><span>Rule Evaluation (Max–Min)</span></div>
-            <div class="sidebar-step"><span class="sidebar-step-no">03</span><span>Aggregation</span></div>
-            <div class="sidebar-step"><span class="sidebar-step-no">04</span><span>Defuzzification (Centroid)</span></div>
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
-
-    st.markdown("<div class='sidebar-kicker'>Modul Lain</div>", unsafe_allow_html=True)
-    st.markdown(
-        """
-        <div class="sidebar-card">
-            <div class="sidebar-card-title">Fuzzy Clustering</div>
-            <div class="sidebar-line">Sumber data: UCI Heart Disease</div>
-            <div class="sidebar-line">Fuzzy C-Means pada fitur 2D</div>
-            <div style="margin-top:7px;"><span class="sidebar-status">MODUL TERPISAH</span></div>
-        </div>
-        <div class="sidebar-footer">
-            Biomedical Engineering Department<br>
-            Institut Teknologi Sepuluh Nopember
-        </div>
-        """,
-        unsafe_allow_html=True,
-    )
+# Both page interfaces are defined in this app.py file.
+if selected_page == "Fuzzy Clustering":
+    render_clustering_page()
+    st.stop()
 
 st.markdown("""
 <div class="hero">
