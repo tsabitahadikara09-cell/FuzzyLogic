@@ -375,6 +375,101 @@ st.markdown(
         font-size: 0.8rem;
     }
 
+    /* Sidebar navigation buttons: no native radio controls */
+    [data-testid="stSidebar"] .stButton > button {
+        min-height: 48px;
+        justify-content: flex-start;
+        text-align: left;
+        padding: 0.72rem 0.9rem;
+        border-radius: 11px;
+        font-size: 0.94rem;
+        font-weight: 750;
+        letter-spacing: 0.1px;
+    }
+    [data-testid="stSidebar"] .stButton > button[kind="primary"] {
+        background: linear-gradient(90deg, #00A98F, #078D8A) !important;
+        border: 1px solid #27D5BC !important;
+        color: #FFFFFF !important;
+        box-shadow: 0 4px 12px rgba(0, 184, 156, 0.15);
+    }
+    [data-testid="stSidebar"] .stButton > button:not([kind="primary"]),
+    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] {
+        background: #0B3044 !important;
+        border: 1px solid #24566A !important;
+        color: #EAF6F7 !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] {
+        background: linear-gradient(90deg, #00A98F, #078D8A) !important;
+        border: 1px solid #27D5BC !important;
+        color: #FFFFFF !important;
+    }
+    [data-testid="stSidebar"] [data-testid="stBaseButton-primary"] p,
+    [data-testid="stSidebar"] [data-testid="stBaseButton-secondary"] p {
+        color: #FFFFFF !important;
+    }
+
+    /* Data tables: force dark cells and high-contrast text */
+    [data-testid="stDataFrame"] {
+        background: #0B2A3B !important;
+        border: 1px solid #32677C !important;
+        border-radius: 10px !important;
+    }
+    [data-testid="stDataFrame"] iframe {
+        color-scheme: dark !important;
+    }
+    [data-testid="stDataFrame"] *,
+    [data-testid="stTable"] *,
+    .stDataFrame, .stTable {
+        color: #EAF6F7 !important;
+    }
+    [data-testid="stTable"] table {
+        background: #0B2A3B !important;
+        color: #EAF6F7 !important;
+        border-color: #32677C !important;
+    }
+    [data-testid="stTable"] th {
+        background: #123B50 !important;
+        color: #FFFFFF !important;
+        border-color: #32677C !important;
+    }
+    [data-testid="stTable"] td {
+        background: #0B2A3B !important;
+        color: #EAF6F7 !important;
+        border-color: #24566A !important;
+    }
+
+    /* Download and regular buttons */
+    [data-testid="stDownloadButton"] > button {
+        background: linear-gradient(90deg, #00A98F, #078D8A) !important;
+        color: #FFFFFF !important;
+        border: 1px solid #27D5BC !important;
+        border-radius: 9px !important;
+        font-weight: 750 !important;
+    }
+    [data-testid="stDownloadButton"] > button *,
+    [data-testid="stDownloadButton"] > button p {
+        color: #FFFFFF !important;
+    }
+
+    /* Keep tab labels readable in every state */
+    [data-testid="stTabs"] button,
+    [data-testid="stTabs"] button p {
+        color: #D8E8ED !important;
+        opacity: 1 !important;
+    }
+    [data-testid="stTabs"] button[aria-selected="true"],
+    [data-testid="stTabs"] button[aria-selected="true"] p {
+        color: #42DCC6 !important;
+        opacity: 1 !important;
+    }
+
+    /* Streamlit success/info/warning messages */
+    [data-testid="stAlert"] p,
+    [data-testid="stAlert"] span,
+    [data-testid="stAlert"] div {
+        color: #F2F7FA !important;
+    }
+
     @media (max-width: 900px) {
         .hero h1 { font-size: 1.7rem; }
     }
@@ -397,12 +492,34 @@ with st.sidebar:
         unsafe_allow_html=True,
     )
 
-    page = st.radio(
-        "Navigasi",
-        ["Fuzzy Logic", "Fuzzy Clustering"],
-        key="main_navigation",
-        label_visibility="collapsed",
-    )
+    if "main_navigation" not in st.session_state:
+        st.session_state.main_navigation = "Fuzzy Logic"
+
+    nav_logic_col = st.container()
+    with nav_logic_col:
+        if st.button(
+            ("•  " if st.session_state.main_navigation == "Fuzzy Logic" else "")
+            + "Fuzzy Logic",
+            key="nav_fuzzy_logic",
+            type="primary" if st.session_state.main_navigation == "Fuzzy Logic" else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state.main_navigation = "Fuzzy Logic"
+            st.rerun()
+
+    nav_cluster_col = st.container()
+    with nav_cluster_col:
+        if st.button(
+            ("•  " if st.session_state.main_navigation == "Fuzzy Clustering" else "")
+            + "Fuzzy Clustering",
+            key="nav_fuzzy_clustering",
+            type="primary" if st.session_state.main_navigation == "Fuzzy Clustering" else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state.main_navigation = "Fuzzy Clustering"
+            st.rerun()
+
+    page = st.session_state.main_navigation
 
 # ============================================================
 # HELPER: PANEL HEADING
@@ -412,6 +529,42 @@ def panel_heading(number, title):
         f"<div class='panel-title'><span>{number}</span>{title}</div>",
         unsafe_allow_html=True,
     )
+
+
+def display_dataframe(dataframe, **kwargs):
+    """Render tables with explicit dark cells and readable text."""
+    styler = (
+        dataframe.style
+        .set_properties(
+            **{
+                "background-color": "#0B2A3B",
+                "color": "#EAF6F7",
+                "border-color": "#32677C",
+            }
+        )
+        .set_table_styles(
+            [
+                {
+                    "selector": "th",
+                    "props": [
+                        ("background-color", "#123B50"),
+                        ("color", "#FFFFFF"),
+                        ("border-color", "#32677C"),
+                        ("font-weight", "700"),
+                    ],
+                },
+                {
+                    "selector": "td",
+                    "props": [
+                        ("background-color", "#0B2A3B"),
+                        ("color", "#EAF6F7"),
+                        ("border-color", "#24566A"),
+                    ],
+                },
+            ]
+        )
+    )
+    st.dataframe(styler, **kwargs)
 
 
 # ============================================================
@@ -515,7 +668,7 @@ def render_fuzzy_logic():
         with left:
             with st.container(border=True):
                 panel_heading("01", "Fuzzy Rule Table")
-                st.dataframe(
+                display_dataframe(
                     rule_df,
                     use_container_width=True,
                     height=205,
@@ -572,7 +725,7 @@ def render_fuzzy_logic():
         with fuzz_col1:
             with st.container(border=True):
                 st.markdown("**Temperature Membership Degrees**")
-                st.dataframe(
+                display_dataframe(
                     pd.DataFrame(
                         {
                             "Fuzzy Set": ["T_Low", "T_Medium", "T_High"],
@@ -590,7 +743,7 @@ def render_fuzzy_logic():
         with fuzz_col2:
             with st.container(border=True):
                 st.markdown("**Humidity Membership Degrees**")
-                st.dataframe(
+                display_dataframe(
                     pd.DataFrame(
                         {
                             "Fuzzy Set": ["H_Low", "H_Medium", "H_High"],
@@ -623,7 +776,7 @@ def render_fuzzy_logic():
             )
 
         if inference_rows:
-            st.dataframe(
+            display_dataframe(
                 pd.DataFrame(inference_rows).round(4),
                 hide_index=True,
                 use_container_width=True,
@@ -639,7 +792,7 @@ def render_fuzzy_logic():
         )
 
         with st.expander("Lihat evaluasi seluruh 9 aturan"):
-            st.dataframe(
+            display_dataframe(
                 pd.DataFrame(result["rule_evaluations"]).round(4),
                 use_container_width=True,
                 hide_index=True,
@@ -790,7 +943,7 @@ def render_fuzzy_logic():
 
         with degree_col1:
             st.markdown(f"**Temperature: {temperature:.1f} °C**")
-            st.dataframe(
+            display_dataframe(
                 pd.DataFrame([result["temperature_membership"]]).rename(
                     columns={
                         "Low": "T_Low",
@@ -804,7 +957,7 @@ def render_fuzzy_logic():
 
         with degree_col2:
             st.markdown(f"**Humidity: {humidity:.1f}%**")
-            st.dataframe(
+            display_dataframe(
                 pd.DataFrame([result["humidity_membership"]]).rename(
                     columns={
                         "Low": "H_Low",
@@ -934,7 +1087,13 @@ def render_fuzzy_clustering():
                     fuzzifier=float(st.session_state.fuzzifier_value),
                 )
                 st.session_state.clustering_result = clustering_result
-            st.success("Fuzzy C-Means berhasil dijalankan.")
+            st.markdown(
+                "<div style='background:#0B5148;border:1px solid #19B99E;"
+                "color:#EFFFFB;padding:11px 14px;border-radius:9px;"
+                "font-weight:700;margin:8px 0 12px;'>"
+                "Fuzzy C-Means berhasil dijalankan.</div>",
+                unsafe_allow_html=True,
+            )
         except Exception as exc:
             st.error(f"Clustering gagal dijalankan: {exc}")
             return
@@ -1075,7 +1234,7 @@ def render_fuzzy_clustering():
             range(1, len(membership_df) + 1),
         )
 
-        st.dataframe(
+        display_dataframe(
             membership_df.round(4),
             use_container_width=True,
             height=470,
@@ -1104,7 +1263,7 @@ def render_fuzzy_clustering():
         )
 
         centers_df = clustering_result["centers_df"].copy()
-        st.dataframe(
+        display_dataframe(
             centers_df.round(4),
             use_container_width=True,
             hide_index=True,
