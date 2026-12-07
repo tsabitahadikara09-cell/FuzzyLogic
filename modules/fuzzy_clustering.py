@@ -1,59 +1,179 @@
-"""Fuzzy C-Means backend untuk UCI Heart Disease (Cleveland)."""
+"""Fuzzy C-Means backend untuk UCI Heart Disease (Cleveland).
+
+Implementasi mengikuti 4 prosedur FCM pada materi kuliah:
+1. Inisialisasi matriks membership U (c x n).
+2. Hitung pusat cluster dengan bobot membership pangkat m.
+3. Hitung jarak Euclidean dan perbarui membership.
+4. Hentikan jika perubahan maksimum membership <= tolerance.
+
+Catatan:
+- Matriks internal U mengikuti orientasi PDF: c baris x n kolom.
+- Nilai membership yang dikembalikan ke frontend berbentuk n x c agar
+  setiap baris mewakili satu data dan setiap kolom mewakili satu cluster.
+- Fitur dipakai dalam skala aslinya, sesuai prosedur pada materi PDF.
+"""
+
 import numpy as np
 import pandas as pd
 
-UCI_URL = "https://archive.ics.uci.edu/ml/machine-learning-databases/heart-disease/processed.cleveland.data"
-COLUMNS = ["age", "sex", "cp", "trestbps", "chol", "fbs", "restecg",
-           "thalach", "exang", "oldpeak", "slope", "ca", "thal", "target"]
+UCI_URL = (
+    "https://archive.ics.uci.edu/ml/machine-learning-databases/"
+    "heart-disease/processed.cleveland.data"
+)
+COLUMNS = [
+    "age", "sex", "cp", "trestbps", "chol", "fbs", "restecg",
+    "thalach", "exang", "oldpeak", "slope", "ca", "thal", "target"
+]
 FEATURES = ["thalach", "oldpeak"]
 
 
 def load_heart_disease_data():
+    """Mengunduh dan membersihkan dataset Cleveland UCI."""
     try:
-        df = pd.read_csv(UCI_URL, header=None, names=COLUMNS,
-                         na_values=["?"], skipinitialspace=True)
+        df = pd.read_csv(
+            UCI_URL,
+            header=None,
+            names=COLUMNS,
+            na_values=["?"],
+            skipinitialspace=True,
+        )
     except Exception as exc:
-        raise RuntimeError("Dataset UCI tidak dapat diunduh. Periksa koneksi internet.") from exc
+        raise RuntimeError(
+            "Dataset UCI tidak dapat diunduh. Periksa koneksi internet."
+        ) from exc
+
     for col in COLUMNS:
         df[col] = pd.to_numeric(df[col], errors="coerce")
+
     df = df.dropna(subset=FEATURES).reset_index(drop=True)
-    if df.empty or not np.isfinite(df[FEATURES].to_numpy(dtype=float)).all():
-        raise ValueError("Tidak ada data valid untuk fitur Thalach dan Oldpeak.")
+    values = df[FEATURES].to_numpy(dtype=float)
+
+    if df.empty or not np.isfinite(values).all():
+        raise ValueError(
+            "Tidak ada data valid untuk fitur Thalach dan Oldpeak."
+        )
     return df
 
 
 def standardize_features(data):
+    """Helper opsional untuk standardisasi; tidak dipakai pada default FCM PDF."""
     x = np.asarray(data, dtype=float)
     if x.ndim != 2 or x.shape[1] != 2 or x.shape[0] < 2:
-        raise ValueError("Data harus memiliki minimal dua baris dan tepat dua fitur.")
+        raise ValueError(
+            "Data harus memiliki minimal dua baris dan tepat dua fitur."
+        )
     if not np.isfinite(x).all():
         raise ValueError("Data mengandung NaN atau infinity.")
+
     mean = x.mean(axis=0)
     std = x.std(axis=0)
     std[std == 0] = 1.0
     return (x - mean) / std, mean, std
 
 
-def _membership_from_distances(dist2, m):
-    n, c = dist2.shape
-    u = np.zeros((n, c), dtype=float)
-    for i in range(n):
-        zero = np.flatnonzero(dist2[i] <= 1e-12)
-        if zero.size:
-            u[i, zero] = 1.0 / zero.size
-        else:
-            w = dist2[i] ** (-1.0 / (m - 1.0))
-            u[i] = w / w.sum()
-    return u
+def _calculate_cluster_centers(x, u, fuzzifier):
+    """Prosedur 2: v_ij = sum_k(u_ik^m * x_kj) / sum_k(u_ik^m)."""
+    u_power = u ** fuzzifier
+    denominator = u_power.sum(axis=1)
+
+    if np.any(denominator <= np.finfo(float).eps):
+        raise RuntimeError(
+            "Terjadi cluster kosong. Coba jumlah cluster atau random seed lain."
+        )
+
+    return (u_power @ x) / denominator[:, None]
 
 
-def fuzzy_c_means(data, n_clusters=3, fuzzifier=2.0,
-                  max_iter=300, error=1e-5, random_state=42):
+def _calculate_euclidean_distances(x, centers):
+    """Prosedur 3: jarak Euclidean tiap data terhadap tiap pusat cluster."""
+    differences = centers[:, None, :] - x[None, :, :]
+    return np.sqrt(np.sum(differences ** 2, axis=2))
+
+
+def _update_membership(distances, fuzzifier):
+    """Prosedur 3: perbarui U memakai persamaan membership FCM pada PDF.
+
+    mu_ik = 1 / sum_j ((d_ik / d_jk) ** (2 / (m - 1))).
+
+    distances memiliki bentuk c x n. Fungsi mengembalikan U baru
+    dengan bentuk yang sama.
+    """
+    n_clusters, n_samples = distances.shape
+    updated_u = np.zeros((n_clusters, n_samples), dtype=float)
+    exponent = 2.0 / (fuzzifier - 1.0)
+    eps = 1e-12
+
+    for k in range(n_samples):
+        distance_column = distances[:, k]
+        zero_indices = np.flatnonzero(distance_column <= eps)
+
+        # Jika data tepat berada pada satu/lebih pusat cluster,
+        # membership dibagi rata pada pusat-pusat tersebut.
+        if zero_indices.size:
+            updated_u[zero_indices, k] = 1.0 / zero_indices.size
+            continue
+
+        # Bentuk rasio d_ik / d_jk untuk seluruh pasangan cluster.
+        ratios = (
+            distance_column[:, None] / distance_column[None, :]
+        ) ** exponent
+        denominators = ratios.sum(axis=1)
+
+        updated_u[:, k] = 1.0 / denominators
+
+    # Mengurangi selisih floating point agar jumlah membership per data = 1.
+    column_sums = updated_u.sum(axis=0, keepdims=True)
+    updated_u /= column_sums
+    return updated_u
+
+
+def fuzzy_c_means(
+    data,
+    n_clusters=3,
+    fuzzifier=2.0,
+    max_iter=300,
+    error=1e-5,
+    random_state=42,
+):
+    """Menjalankan FCM sesuai empat prosedur pada PDF.
+
+    Parameters
+    ----------
+    data : array-like, shape (n_samples, 2)
+        Data numerik dengan dua fitur.
+    n_clusters : int
+        Jumlah cluster, memenuhi 2 <= c < n.
+    fuzzifier : float
+        Pangkat fuzzy (m), harus lebih besar dari 1. Default 2.
+    max_iter : int
+        Batas iterasi maksimum.
+    error : float
+        Tolerance untuk perubahan matriks U.
+    random_state : int
+        Seed agar hasil dapat direproduksi.
+
+    Returns
+    -------
+    dict
+        centers, membership (n x c), membership_matrix (c x n),
+        labels, objective_history, objective, n_iter, converged.
+    """
     x = np.asarray(data, dtype=float)
-    if x.ndim != 2 or x.shape[1] != 2 or not np.isfinite(x).all():
-        raise ValueError("FCM membutuhkan matriks numerik 2D dengan dua fitur valid.")
-    if not isinstance(n_clusters, int) or n_clusters < 2 or n_clusters > len(x):
-        raise ValueError("Jumlah cluster harus minimal 2 dan tidak melebihi jumlah data.")
+
+    if x.ndim != 2 or x.shape[1] != 2:
+        raise ValueError(
+            "FCM membutuhkan matriks data 2D dengan tepat dua fitur."
+        )
+    if len(x) < 3:
+        raise ValueError("FCM membutuhkan minimal 3 baris data.")
+    if not np.isfinite(x).all():
+        raise ValueError("Data mengandung NaN atau infinity.")
+    if not isinstance(n_clusters, (int, np.integer)):
+        raise ValueError("Jumlah cluster harus berupa bilangan bulat.")
+    if not 2 <= int(n_clusters) < len(x):
+        raise ValueError(
+            "Jumlah cluster harus memenuhi 2 <= c < jumlah data."
+        )
     if not 1.0 < float(fuzzifier) <= 5.0:
         raise ValueError("Fuzzifier harus lebih besar dari 1 dan maksimal 5.")
     if not isinstance(max_iter, int) or max_iter < 1:
@@ -61,62 +181,120 @@ def fuzzy_c_means(data, n_clusters=3, fuzzifier=2.0,
     if not 0.0 < float(error) < 1.0:
         raise ValueError("Tolerance harus di antara 0 dan 1.")
 
+    c = int(n_clusters)
+    m = float(fuzzifier)
     rng = np.random.default_rng(random_state)
-    u = rng.random((len(x), n_clusters))
-    u /= u.sum(axis=1, keepdims=True)
-    history = []
+
+    # PROSEDUR 1: inisialisasi U berukuran c x n.
+    # Jumlah membership seluruh cluster untuk setiap data (kolom) = 1.
+    u = rng.random((c, len(x)))
+    u /= u.sum(axis=0, keepdims=True)
+
+    objective_history = []
     converged = False
+    centers = None
 
     for iteration in range(1, max_iter + 1):
-        um = u ** fuzzifier
-        denom = um.sum(axis=0)
-        if np.any(denom <= np.finfo(float).eps):
-            raise RuntimeError("Terjadi cluster kosong. Coba random seed lain.")
-        centers = (um.T @ x) / denom[:, None]
-        delta = x[:, None, :] - centers[None, :, :]
-        dist2 = np.sum(delta ** 2, axis=2)
-        new_u = _membership_from_distances(dist2, fuzzifier)
-        objective = float(np.sum((new_u ** fuzzifier) * dist2))
-        history.append(objective)
-        change = float(np.max(np.abs(new_u - u)))
+        # PROSEDUR 2: hitung pusat cluster dari U saat ini.
+        centers = _calculate_cluster_centers(x, u, m)
+
+        # PROSEDUR 3: hitung jarak Euclidean lalu perbarui U.
+        distances = _calculate_euclidean_distances(x, centers)
+        new_u = _update_membership(distances, m)
+
+        # Nilai fungsi objektif untuk pemantauan konvergensi.
+        objective = float(
+            np.sum((new_u ** m) * (distances ** 2))
+        )
+        objective_history.append(objective)
+
+        # PROSEDUR 4: cek perubahan U terhadap tolerance.
+        membership_change = float(np.max(np.abs(new_u - u)))
         u = new_u
-        if change < error:
+
+        if membership_change <= error:
             converged = True
             break
 
-    um = u ** fuzzifier
-    centers = (um.T @ x) / um.sum(axis=0)[:, None]
+    # Hitung ulang pusat agar konsisten dengan U terakhir.
+    centers = _calculate_cluster_centers(x, u, m)
+    final_distances = _calculate_euclidean_distances(x, centers)
+    final_objective = float(
+        np.sum((u ** m) * (final_distances ** 2))
+    )
+
+    # Frontend sebelumnya memakai bentuk n x c untuk tabel membership.
+    membership_for_frontend = u.T.copy()
+
     return {
         "centers": centers,
-        "membership": u,
-        "labels": np.argmax(u, axis=1),
-        "objective_history": history,
-        "objective": history[-1] if history else float("nan"),
+        "membership": membership_for_frontend,
+        "membership_matrix": u.copy(),
+        "labels": np.argmax(membership_for_frontend, axis=1),
+        "objective_history": objective_history,
+        "objective": final_objective,
         "n_iter": iteration,
         "converged": converged,
     }
 
 
-def run_clustering(df, n_clusters=3, fuzzifier=2.0,
-                   max_iter=300, error=1e-5, random_state=42):
-    missing = [f for f in FEATURES if f not in df.columns]
+def run_clustering(
+    df,
+    n_clusters=3,
+    fuzzifier=2.0,
+    max_iter=300,
+    error=1e-5,
+    random_state=42,
+):
+    """Jalankan FCM pada fitur Thalach dan Oldpeak.
+
+    Fitur tidak distandardisasi secara default agar perhitungan mengikuti
+    skala data asli seperti prosedur pada PDF.
+    """
+    missing = [feature for feature in FEATURES if feature not in df.columns]
     if missing:
-        raise ValueError("Kolom fitur tidak ditemukan: " + ", ".join(missing))
+        raise ValueError(
+            "Kolom fitur tidak ditemukan: " + ", ".join(missing)
+        )
+
     clean = df.dropna(subset=FEATURES).copy().reset_index(drop=True)
     raw = clean[FEATURES].to_numpy(dtype=float)
-    scaled, mean, std = standardize_features(raw)
-    result = fuzzy_c_means(scaled, n_clusters, fuzzifier, max_iter, error, random_state)
-    centers_original = result["centers"] * std + mean
+
+    if len(raw) < 3 or not np.isfinite(raw).all():
+        raise ValueError("Data fitur tidak cukup atau mengandung nilai tidak valid.")
+
+    result = fuzzy_c_means(
+        raw,
+        n_clusters=n_clusters,
+        fuzzifier=fuzzifier,
+        max_iter=max_iter,
+        error=error,
+        random_state=random_state,
+    )
 
     output = clean[FEATURES].copy()
     output["Cluster"] = result["labels"]
+
     for i in range(n_clusters):
         output[f"Membership C{i}"] = result["membership"][:, i]
 
-    centers_df = pd.DataFrame(centers_original, columns=FEATURES)
-    centers_df.insert(0, "Cluster", [f"Cluster {i}" for i in range(n_clusters)])
+    centers_df = pd.DataFrame(
+        result["centers"],
+        columns=FEATURES,
+    )
+    centers_df.insert(
+        0,
+        "Cluster",
+        [f"Cluster {i}" for i in range(n_clusters)],
+    )
+
     return {
-        **result, "data": clean, "features": output,
-        "centers_original": centers_original, "centers_df": centers_df,
-        "n_samples": len(clean), "mean": mean, "std": std,
+        **result,
+        "data": clean,
+        "features": output,
+        "centers_original": result["centers"].copy(),
+        "centers_df": centers_df,
+        "n_samples": len(clean),
+        "mean": raw.mean(axis=0),
+        "std": raw.std(axis=0),
     }
