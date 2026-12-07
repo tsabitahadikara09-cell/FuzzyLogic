@@ -4,10 +4,18 @@ import matplotlib.pyplot as plt
 import numpy as np
 
 from modules.fuzzy_clustering import (
-    FEATURE_LABELS,
     load_heart_disease_data,
     run_clustering,
 )
+
+# Fitur FCM ditetapkan di frontend agar import tidak bergantung pada
+# konstanta FEATURES dari backend.
+FEATURES = ["thalach", "oldpeak"]
+
+FEATURE_LABELS = {
+    "thalach": "Thalach",
+    "oldpeak": "Oldpeak",
+}
 
 from modules.fuzzy_logic import (
     run_fuzzy_inference,
@@ -240,8 +248,7 @@ def render_clustering_page():
         st.info("Pastikan Streamlit Cloud memiliki akses internet untuk mengambil dataset UCI.")
         st.stop()
 
-    features = ["thalach", "oldpeak", "age", "trestbps", "chol", "ca"]
-    features = [f for f in features if f in df.columns]
+    x_col, y_col = FEATURES[0], FEATURES[1]
 
     with st.container(border=True):
         st.markdown('<div class="fc-section">Pengaturan Clustering</div>', unsafe_allow_html=True)
@@ -249,22 +256,9 @@ def render_clustering_page():
         with c[0]:
             st.selectbox("Dataset", ["UCI Heart Disease (Cleveland)"], key="fcm_dataset")
         with c[1]:
-            x_col = st.selectbox(
-                "Fitur X", features,
-                index=features.index("thalach") if "thalach" in features else 0,
-                format_func=lambda x: FEATURE_LABELS.get(x, x),
-                key="fcm_x"
-            )
+            st.selectbox("Fitur X", ["Thalach"], disabled=True, key="fcm_feature_x")
         with c[2]:
-            ys = [f for f in features if f != x_col]
-            y_default = "oldpeak" if "oldpeak" in ys else ys[0]
-            if st.session_state.get("fcm_y") not in ys:
-                st.session_state["fcm_y"] = y_default
-            y_col = st.selectbox(
-                "Fitur Y", ys, index=ys.index(y_default),
-                format_func=lambda x: FEATURE_LABELS.get(x, x),
-                key="fcm_y"
-            )
+            st.selectbox("Fitur Y", ["Oldpeak"], disabled=True, key="fcm_feature_y")
         with c[3]:
             n_clusters = st.number_input(
                 "Jumlah Cluster (c)", min_value=2, max_value=8,
@@ -285,12 +279,14 @@ def render_clustering_page():
                 on_click=_reset_clustering_state,
             )
 
-    signature = (x_col, y_col, int(n_clusters), float(fuzzifier))
+    signature = (int(n_clusters), float(fuzzifier))
     if run or "fcm_result" not in st.session_state:
         try:
             with st.spinner("Menjalankan Fuzzy C-Means..."):
                 st.session_state["fcm_result"] = run_clustering(
-                    df, x_col, y_col, int(n_clusters), float(fuzzifier)
+                    df,
+                    n_clusters=int(n_clusters),
+                    fuzzifier=float(fuzzifier),
                 )
                 st.session_state["fcm_signature"] = signature
         except Exception as exc:
@@ -316,7 +312,7 @@ def render_clustering_page():
                         f'<div class="fc-chart-title">Data ({FEATURE_LABELS.get(x_col, x_col)} vs {FEATURE_LABELS.get(y_col, y_col)})</div>',
                         unsafe_allow_html=True
                     )
-                    fig = plot_scatter(result["data"], x_col, y_col)
+                    fig = plot_scatter(result["features"], x_col, y_col)
                     st.pyplot(fig, use_container_width=True)
                     plt.close(fig)
             with right:
@@ -326,13 +322,13 @@ def render_clustering_page():
                         unsafe_allow_html=True
                     )
                     fig = plot_scatter(
-                        result["data"], x_col, y_col,
+                        result["features"], x_col, y_col,
                         result["labels"], int(n_clusters)
                     )
                     st.pyplot(fig, use_container_width=True)
                     plt.close(fig)
             st.caption(
-                f"Jumlah data: {len(result['data'])} | Iterasi: {result['iterations']} | "
+                f"Jumlah data: {result['n_samples']} | Iterasi: {result['n_iter']} | "
                 f"Objective function: {result['objective']:.5f}"
             )
 
@@ -341,7 +337,7 @@ def render_clustering_page():
             st.info("Jalankan clustering terlebih dahulu.")
         else:
             matrix = pd.DataFrame(
-                result["membership"].T,
+                result["membership"],
                 columns=[f"Cluster {i}" for i in range(int(n_clusters))]
             )
             matrix.insert(0, "Data", np.arange(1, len(matrix) + 1))
@@ -359,7 +355,7 @@ def render_clustering_page():
             st.info("Jalankan clustering terlebih dahulu.")
         else:
             centers = pd.DataFrame(
-                result["centers"],
+                result["centers_original"],
                 columns=[FEATURE_LABELS.get(x_col, x_col), FEATURE_LABELS.get(y_col, y_col)]
             )
             centers.insert(0, "Cluster", [f"Cluster {i}" for i in range(int(n_clusters))])
