@@ -14,7 +14,7 @@ from modules.fuzzy_logic import (
 # ---------------------------------------------------------------------
 st.set_page_config(
     page_title="Dasar Sistem Cerdas | Fuzzy Logic",
-    page_icon="🌬️",
+    page_icon=None,
     layout="wide",
     initial_sidebar_state="expanded",
 )
@@ -89,6 +89,41 @@ div[data-testid="stNumberInput"] button { background:#12384A !important; color:#
 [data-testid="stMetricLabel"] { color:#B9D2DC !important; }
 [data-testid="stMetricValue"] { color:#5CE5D0 !important; }
 [data-testid="stImage"] img { width:100%; }
+
+.sidebar-kicker {
+    color:#5CE5D0; font-size:.70rem; font-weight:800;
+    letter-spacing:1.2px; text-transform:uppercase; margin:14px 0 7px;
+}
+.sidebar-card {
+    background:linear-gradient(145deg,#102F43,#0D2638);
+    border:1px solid #285568; border-radius:11px;
+    padding:11px 12px; margin:8px 0 12px;
+}
+.sidebar-card-title {
+    color:#F0FAFC; font-size:.88rem; font-weight:800; margin-bottom:7px;
+}
+.sidebar-line {
+    color:#C5DCE3; font-size:.79rem; line-height:1.55;
+    margin:3px 0; overflow-wrap:anywhere;
+}
+.sidebar-step {
+    display:flex; gap:9px; align-items:flex-start;
+    padding:6px 0; border-bottom:1px solid rgba(80,130,145,.22);
+    color:#D8E9ED; font-size:.78rem; line-height:1.4;
+}
+.sidebar-step:last-child { border-bottom:0; }
+.sidebar-step-no {
+    color:#5CE5D0; font-weight:800; min-width:19px;
+}
+.sidebar-status {
+    display:inline-block; padding:3px 8px; border-radius:6px;
+    background:#0B514F; border:1px solid #168C80;
+    color:#BFFAF0; font-size:.70rem; font-weight:800;
+}
+.sidebar-footer {
+    color:#91AFBC; font-size:.72rem; line-height:1.5;
+    border-top:1px solid #326171; padding-top:11px; margin-top:15px;
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -96,16 +131,89 @@ div[data-testid="stNumberInput"] button { background:#12384A !important; color:#
 # Sidebar and header
 # ---------------------------------------------------------------------
 with st.sidebar:
-    st.markdown("<div class='brand-title'>Dasar<br>Sistem Cerdas</div>", unsafe_allow_html=True)
+    st.markdown(
+        "<div class='brand-title'>Dasar<br>Sistem Cerdas</div>",
+        unsafe_allow_html=True,
+    )
+    st.markdown(
+        "<div class='brand-sub' style='text-align:center;margin-top:7px;'>"
+        "EB4504 – Fundamentals of Intelligent Systems</div>",
+        unsafe_allow_html=True,
+    )
     st.markdown("<hr>", unsafe_allow_html=True)
-    st.markdown("<div class='brand-sub'>Tsabitah PMPA - 5023241047</div>", unsafe_allow_html=True)
-    st.write("")
-    st.markdown("""
-    <div style="padding:9px 12px;border:1px solid #55738B;border-radius:10px;background:#1B405D;font-weight:700;margin-bottom:8px">Overview</div>
-    <div style="padding:10px 12px;border-radius:10px;background:#079783;font-weight:800">Fuzzy Logic</div>
-    """, unsafe_allow_html=True)
-    st.markdown("<div style='height:28vh'></div>", unsafe_allow_html=True)
-    st.markdown("<hr>", unsafe_allow_html=True)
+
+    st.markdown("<div class='sidebar-kicker'>Identitas</div>", unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="sidebar-card">
+            <div class="sidebar-card-title">Informasi Mahasiswa</div>
+            <div class="sidebar-line">Tsabitah PMPA</div>
+            <div class="sidebar-line">NIM: 5023241047</div>
+            <div class="sidebar-line">Teknik Biomedik – ITS</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("<div class='sidebar-kicker'>Navigasi</div>", unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div style="padding:9px 12px;border:1px solid #55738B;border-radius:10px;
+                    background:#1B405D;font-weight:700;margin-bottom:8px;">
+            Overview
+        </div>
+        <div style="padding:10px 12px;border-radius:10px;background:#079783;
+                    border:1px solid #16B6A4;font-weight:800;">
+            Fuzzy Logic
+            <span style="float:right;font-size:.68rem;color:#DDFBFA;">AKTIF</span>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("<div class='sidebar-kicker'>Informasi Sistem</div>", unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="sidebar-card">
+            <div class="sidebar-card-title">Fuzzy Logic Controller</div>
+            <div class="sidebar-line">Metode: Mamdani Max–Min</div>
+            <div class="sidebar-line">Defuzzifikasi: Centroid</div>
+            <div class="sidebar-line">Input: Temperature dan Humidity</div>
+            <div class="sidebar-line">Output: Prediksi Fan Speed AC</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("<div class='sidebar-kicker'>Alur Inferensi</div>", unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="sidebar-card">
+            <div class="sidebar-step"><span class="sidebar-step-no">01</span><span>Fuzzification</span></div>
+            <div class="sidebar-step"><span class="sidebar-step-no">02</span><span>Rule Evaluation (Max–Min)</span></div>
+            <div class="sidebar-step"><span class="sidebar-step-no">03</span><span>Aggregation</span></div>
+            <div class="sidebar-step"><span class="sidebar-step-no">04</span><span>Defuzzification (Centroid)</span></div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown("<div class='sidebar-kicker'>Modul Lain</div>", unsafe_allow_html=True)
+    st.markdown(
+        """
+        <div class="sidebar-card">
+            <div class="sidebar-card-title">Fuzzy Clustering</div>
+            <div class="sidebar-line">Sumber data: UCI Heart Disease</div>
+            <div class="sidebar-line">Fuzzy C-Means pada fitur 2D</div>
+            <div style="margin-top:7px;"><span class="sidebar-status">MODUL TERPISAH</span></div>
+        </div>
+        <div class="sidebar-footer">
+            Biomedical Engineering Department<br>
+            Institut Teknologi Sepuluh Nopember
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
 
 st.markdown("""
 <div class="hero">
