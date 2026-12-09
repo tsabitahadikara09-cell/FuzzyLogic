@@ -1,18 +1,3 @@
-"""Fuzzy C-Means backend untuk UCI Heart Disease (Cleveland).
-
-Implementasi mengikuti 4 prosedur FCM pada materi kuliah:
-1. Inisialisasi matriks membership U (c x n).
-2. Hitung pusat cluster dengan bobot membership pangkat m.
-3. Hitung jarak Euclidean dan perbarui membership.
-4. Hentikan jika perubahan maksimum membership <= tolerance.
-
-Catatan:
-- Matriks internal U mengikuti orientasi PDF: c baris x n kolom.
-- Nilai membership yang dikembalikan ke frontend berbentuk n x c agar
-  setiap baris mewakili satu data dan setiap kolom mewakili satu cluster.
-- Fitur dipakai dalam skala aslinya, sesuai prosedur pada materi PDF.
-"""
-
 import numpy as np
 import pandas as pd
 
