@@ -985,9 +985,12 @@ def get_heart_disease_data():
 
 
 def reset_clustering_controls():
+    """Reset parameter controls and invalidate all previous FCM results."""
     st.session_state.cluster_count = 3
     st.session_state.fuzzifier_value = 2.0
     st.session_state.clustering_result = None
+    st.session_state.cluster_count_used = None
+    st.session_state.fuzzifier_used = None
 
 
 def render_fuzzy_clustering():
@@ -1007,6 +1010,10 @@ def render_fuzzy_clustering():
         st.session_state.fuzzifier_value = 2.0
     if "clustering_result" not in st.session_state:
         st.session_state.clustering_result = None
+    if "cluster_count_used" not in st.session_state:
+        st.session_state.cluster_count_used = None
+    if "fuzzifier_used" not in st.session_state:
+        st.session_state.fuzzifier_used = None
 
     with st.container(border=True):
         st.markdown(
@@ -1087,6 +1094,13 @@ def render_fuzzy_clustering():
                     fuzzifier=float(st.session_state.fuzzifier_value),
                 )
                 st.session_state.clustering_result = clustering_result
+                # Simpan parameter yang benar-benar dipakai untuk hasil ini.
+                st.session_state.cluster_count_used = int(
+                    st.session_state.cluster_count
+                )
+                st.session_state.fuzzifier_used = float(
+                    st.session_state.fuzzifier_value
+                )
             st.markdown(
                 "<div style='background:#0B5148;border:1px solid #19B99E;"
                 "color:#EFFFFB;padding:11px 14px;border-radius:9px;"
@@ -1107,6 +1121,20 @@ def render_fuzzy_clustering():
         )
         return
 
+    # Jangan tampilkan hasil lama jika pengguna mengubah parameter tetapi
+    # belum menekan Run Clustering kembali.
+    current_cluster_count = int(st.session_state.cluster_count)
+    current_fuzzifier = float(st.session_state.fuzzifier_value)
+    if (
+        st.session_state.cluster_count_used != current_cluster_count
+        or st.session_state.fuzzifier_used != current_fuzzifier
+    ):
+        st.warning(
+            "Parameter berubah dari hasil terakhir. Tekan **Run Clustering** "
+            "agar membership, grafik, dan pusat cluster dihitung ulang."
+        )
+        return
+
     tab_results, tab_membership, tab_centers = st.tabs(
         ["Hasil Clustering", "Membership Matrix", "Pusat Cluster"]
     )
@@ -1121,7 +1149,8 @@ def render_fuzzy_clustering():
         clustered_df = clustering_result["features"]
         x_feature = "thalach"
         y_feature = "oldpeak"
-        cluster_count = int(st.session_state.cluster_count)
+        # Gunakan jumlah cluster dari hasil yang benar-benar dihitung.
+        cluster_count = len(clustering_result["centers"])
 
         with plot_left:
             with st.container(border=True):
@@ -1204,8 +1233,11 @@ def render_fuzzy_clustering():
         )
 
         st.caption(
-            "Setiap titik merepresentasikan satu data pasien. Warna pada grafik "
-            "kanan menunjukkan cluster dengan derajat keanggotaan tertinggi."
+            "Setiap titik kecil merepresentasikan satu pasien pada koordinat "
+            "(Thalach, Oldpeak). Warna menunjukkan cluster dengan membership "
+            "tertinggi (label dominan), sedangkan tanda X putih adalah pusat "
+            "cluster hasil perhitungan FCM. Satu data tetap dapat memiliki "
+            "membership pada semua cluster."
         )
 
     # --------------------------------------------------------
@@ -1221,23 +1253,101 @@ def render_fuzzy_clustering():
             "Jumlah derajat keanggotaan pada setiap baris bernilai 1."
         )
 
-        feature_result = clustering_result["features"]
-        membership_columns = [
-            f"Membership C{i}"
-            for i in range(int(st.session_state.cluster_count))
-        ]
+        feature_result = clustering_result["features"].copy()
+        expected_count = len(clustering_result["centers"])
 
-        membership_df = feature_result[membership_columns].copy()
+        # Pastikan kolom membership tersedia. Backend versi lama mungkin hanya
+        # mengembalikan matriks membership, sehingga kolom dibuat dari matriks
+        # tersebut. Jumlah cluster selalu mengikuti hasil FCM, bukan kontrol UI.
+        membership_columns = sorted(
+            [
+                col for col in feature_result.columns
+                if str(col).startswith("Membership C")
+            ],
+            key=lambda col: int(str(col).rsplit("C", 1)[-1]),
+        )
+
+        if len(membership_columns) != expected_count:
+            membership_values = clustering_result.get("membership")
+            if membership_values is None:
+                membership_values = clustering_result.get("membership_matrix")
+
+            if membership_values is not None:
+                membership_values = pd.DataFrame(membership_values)
+                # FCM dari backend mengembalikan membership dalam orientasi
+                # jumlah_data x jumlah_cluster untuk kebutuhan tampilan.
+                if membership_values.shape == (expected_count, len(feature_result)):
+                    membership_values = membership_values.T
+
+                if membership_values.shape == (len(feature_result), expected_count):
+                    membership_columns = [
+                        f"Membership C{i}" for i in range(expected_count)
+                    ]
+                    for index, column in enumerate(membership_columns):
+                        feature_result[column] = pd.to_numeric(
+                            membership_values.iloc[:, index], errors="coerce"
+                        ).to_numpy()
+                else:
+                    st.error(
+                        "Ukuran matriks membership tidak cocok dengan jumlah "
+                        "data dan cluster. Jalankan ulang clustering."
+                    )
+                    st.stop()
+            else:
+                st.error(
+                    "Kolom membership tidak ditemukan pada hasil backend. "
+                    "Pastikan modules/fuzzy_clustering.py yang terbaru sudah "
+                    "diunggah ke GitHub, lalu jalankan ulang clustering."
+                )
+                st.stop()
+
+        required_columns = ["thalach", "oldpeak", "Cluster"] + membership_columns
+        missing_columns = [
+            column for column in required_columns
+            if column not in feature_result.columns
+        ]
+        if missing_columns:
+            st.error(
+                "Kolom hasil clustering tidak lengkap: "
+                + ", ".join(missing_columns)
+            )
+            st.stop()
+
+        membership_df = feature_result[required_columns].copy()
         membership_df.insert(
             0,
             "Data",
             range(1, len(membership_df) + 1),
         )
+        membership_df = membership_df.rename(
+            columns={
+                "thalach": "Thalach",
+                "oldpeak": "Oldpeak",
+                "Cluster": "Cluster Dominan",
+            }
+        )
+        membership_df["Cluster Dominan"] = membership_df[
+            "Cluster Dominan"
+        ].map(lambda value: f"Cluster {int(value)}")
 
+        st.caption(
+            "Setiap baris adalah satu titik/pasien pada grafik. "
+            "Cluster Dominan adalah cluster dengan nilai membership tertinggi; "
+            "kolom Membership C0, C1, dan seterusnya tetap menunjukkan "
+            "derajat keanggotaan fuzzy pada semua cluster."
+        )
         display_dataframe(
             membership_df.round(4),
             use_container_width=True,
             height=470,
+        )
+
+        # Pemeriksaan jumlah membership setiap data harus mendekati 1.
+        row_totals = feature_result[membership_columns].sum(axis=1)
+        st.caption(
+            "Jumlah membership per data mendekati 1. "
+            f"Rentang hasil pemeriksaan: {row_totals.min():.6f}–"
+            f"{row_totals.max():.6f}."
         )
 
         csv_membership = membership_df.to_csv(index=False).encode("utf-8")
