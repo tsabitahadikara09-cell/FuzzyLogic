@@ -1,12 +1,3 @@
-"""Fuzzy Mamdani logic and fixed-scale plotting helpers.
-
-Perhitungan Fuzzy Logic menggunakan Python standard library:
-- Fuzzification
-- Mamdani inference (AND=MIN, implication=MIN, aggregation=MAX)
-- Defuzzification (Centroid / Center of Gravity)
-
-NumPy tidak digunakan. Matplotlib hanya digunakan untuk visualisasi grafik.
-"""
 from __future__ import annotations
 
 from math import isfinite
