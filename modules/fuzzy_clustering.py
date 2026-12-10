@@ -156,30 +156,7 @@ def fuzzy_c_means(
     error=1e-5,
     random_state=42,
 ):
-    """Menjalankan FCM sesuai empat prosedur pada PDF.
-
-    Parameters
-    ----------
-    data : array-like, shape (n_samples, 2)
-        Data numerik dengan dua fitur.
-    n_clusters : int
-        Jumlah cluster, memenuhi 2 <= c < n.
-    fuzzifier : float
-        Pangkat fuzzy (m), harus lebih besar dari 1. Default 2.
-    max_iter : int
-        Batas iterasi maksimum.
-    error : float
-        Tolerance untuk perubahan matriks U.
-    random_state : int
-        Seed agar hasil dapat direproduksi.
-
-    Returns
-    -------
-    dict
-        centers, membership (n x c), membership_matrix (c x n),
-        labels, objective_history, objective, n_iter, converged.
-    """
-    try:
+       try:
         x = np.asarray(data, dtype=float)
     except (TypeError, ValueError) as exc:
         raise ValueError("Data harus berupa matriks numerik.") from exc
