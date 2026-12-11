@@ -1455,7 +1455,7 @@ def render_genetic_algorithm():
                                               value=0.80, step=0.05, format="%.2f", key="ga_pc")
         with c4:
             mutation_rate = st.number_input("Mutation Rate (Pm)", min_value=0.0, max_value=1.0,
-                                             value=0.02, step=0.01, format="%.2f", key="ga_pm")
+                                             value=0.03125, step=0.001, format="%.5f", key="ga_pm")
 
         c5, c6, c7, c8 = st.columns(4)
         with c5:
@@ -1479,11 +1479,20 @@ def render_genetic_algorithm():
             with y_max_col:
                 y_max = st.number_input("Max y", value=10.0, step=1.0, key="ga_ymax", label_visibility="collapsed")
 
-        c9, c10 = st.columns([3, 1])
+        c9, c10, c11, c12 = st.columns([1, 1, 3, 1])
         with c9:
+            elitism_count = st.number_input("Jumlah Elitism", min_value=0,
+                                             max_value=int(population_size) - 1,
+                                             value=min(1, int(population_size) - 1),
+                                             step=1, key="ga_elitism")
+        with c10:
+            stagnation_limit = st.number_input("Batas Stagnasi", min_value=1,
+                                                max_value=500, value=20,
+                                                step=1, key="ga_stagnation")
+        with c11:
             run_ga = st.button("▶  Jalankan Genetic Algorithm", type="primary",
                                use_container_width=True, key="run_ga")
-        with c10:
+        with c12:
             reset_ga = st.button("Reset", use_container_width=True, key="reset_ga")
 
         if reset_ga:
@@ -1505,7 +1514,8 @@ def render_genetic_algorithm():
                         bits_per_variable=int(bits_per_variable),
                         target_objective=1e-6,
                         random_state=42,
-                        elitism=True,
+                        elitism_count=int(elitism_count),
+                        stagnation_limit=int(stagnation_limit),
                     )
                 st.session_state.genetic_algorithm_result = ga_result
                 st.session_state.genetic_algorithm_settings = {
@@ -1513,6 +1523,8 @@ def render_genetic_algorithm():
                     "generations": int(generations),
                     "crossover_rate": float(crossover_rate),
                     "mutation_rate": float(mutation_rate),
+                    "elitism_count": int(elitism_count),
+                    "stagnation_limit": int(stagnation_limit),
                     "bits_per_variable": int(bits_per_variable),
                     "x_min": float(x_min), "x_max": float(x_max),
                     "y_min": float(y_min), "y_max": float(y_max),
@@ -1531,12 +1543,13 @@ def render_genetic_algorithm():
                 - **Kromosom:** `[x_bits | y_bits]` (dikodekan biner)
                 - **Fungsi objektif:** `f(x,y) = (x + 2y − 7)² + (2x + y − 5)²`
                 - **Tujuan:** Minimisasi `f(x,y)`
-                - **Fitness:** `1 / (1 + f(x,y))`
-                - **Seleksi:** Roulette-wheel selection
+                - **Fitness:** `1 / (1 + f(x,y))` (transformasi untuk minimisasi)
+                - **Seleksi parent:** Roulette-wheel selection
                 - **Crossover:** One-point crossover
                 - **Mutasi:** Bit-flip mutation
-                - **Replacement:** Generasi baru + elitism
-                - **Terminasi:** Generasi maksimum atau `f(x,y) ≤ 0.000001`
+                - **Replacement:** Generational replacement + elitism
+                - **Terminasi:** Maksimum generasi, target objektif, atau stagnasi
+                - **Mutation rate acuan:** `1/L`, dengan `L` panjang kromosom total
                 """
             )
 
@@ -1551,6 +1564,8 @@ def render_genetic_algorithm():
         "generations": int(generations),
         "crossover_rate": float(crossover_rate),
         "mutation_rate": float(mutation_rate),
+        "elitism_count": int(elitism_count),
+        "stagnation_limit": int(stagnation_limit),
         "bits_per_variable": int(bits_per_variable),
         "x_min": float(x_min), "x_max": float(x_max),
         "y_min": float(y_min), "y_max": float(y_max),
@@ -1577,10 +1592,12 @@ def render_genetic_algorithm():
         r4.metric("Fitness (terbaik)", f"{best['Fitness']:.8f}")
         r5.metric("Generasi konvergen", f"{ga_result['generations_completed']} / {generations}")
 
+        st.caption(f"Alasan berhenti: {ga_result['stop_reason']}. "
+                   f"Riwayat mencakup generasi 0 sampai {ga_result['generations_completed']}.")
         if ga_result["converged"]:
             st.success("Target fungsi objektif tercapai.")
         else:
-            st.info("Generasi maksimum tercapai sebelum target fungsi objektif terpenuhi.")
+            st.info("Proses berhenti sesuai kondisi terminasi yang dipilih.")
 
         chart1, chart2 = st.columns(2)
         with chart1:
@@ -1589,6 +1606,9 @@ def render_genetic_algorithm():
             ax.plot(best_history["Generasi"], best_history["Fitness terbaik"],
                     color=TEAL_LIGHT, marker="o", markersize=3, linewidth=2,
                     label="Fitness terbaik")
+            ax.plot(best_history["Generasi"], best_history["Fitness rata-rata"],
+                    color="#D27BE8", marker=".", markersize=3, linewidth=1.5,
+                    label="Fitness rata-rata")
             ax.set_xlabel("Generasi")
             ax.set_ylabel("Fitness")
             ax.set_ylim(0, 1.05)
