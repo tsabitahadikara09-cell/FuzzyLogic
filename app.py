@@ -13,6 +13,8 @@ from modules.fuzzy_clustering import (
     run_clustering,
 )
 
+from modules.genetic_algorithm import run_genetic_algorithm
+
 # ============================================================
 # PAGE CONFIGURATION
 # ============================================================
@@ -517,6 +519,18 @@ with st.sidebar:
             use_container_width=True,
         ):
             st.session_state.main_navigation = "Fuzzy Clustering"
+            st.rerun()
+
+    nav_ga_col = st.container()
+    with nav_ga_col:
+        if st.button(
+            ("•  " if st.session_state.main_navigation == "Genetic Algorithm" else "")
+            + "Genetic Algorithm",
+            key="nav_genetic_algorithm",
+            type="primary" if st.session_state.main_navigation == "Genetic Algorithm" else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state.main_navigation = "Genetic Algorithm"
             st.rerun()
 
     page = st.session_state.main_navigation
@@ -1400,10 +1414,265 @@ def render_fuzzy_clustering():
         )
 
 
+
+
+# ============================================================
+# GENETIC ALGORITHM PAGE
+# ============================================================
+def render_genetic_algorithm():
+    st.markdown(
+        """
+        <div class="hero">
+            <h1>Genetic Algorithm (GA)</h1>
+            <p>Optimasi nilai variabel x dan y menggunakan Genetic Algorithm
+            untuk meminimalkan persamaan.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        r"""
+        <div class="info-row" style="text-align:center;font-size:1.15rem;font-weight:750;">
+            (x + 2y − 7)² + (2x + y − 5)² = 0
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    with st.container(border=True):
+        st.markdown("<div class='panel-title'><span>⚙</span>Pengaturan Genetic Algorithm</div>",
+                    unsafe_allow_html=True)
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            population_size = st.number_input("Ukuran Populasi", min_value=2, max_value=500,
+                                              value=50, step=1, key="ga_population")
+        with c2:
+            generations = st.number_input("Jumlah Generasi (Max)", min_value=1, max_value=5000,
+                                          value=100, step=10, key="ga_generations")
+        with c3:
+            crossover_rate = st.number_input("Crossover Rate (Pc)", min_value=0.0, max_value=1.0,
+                                              value=0.80, step=0.05, format="%.2f", key="ga_pc")
+        with c4:
+            mutation_rate = st.number_input("Mutation Rate (Pm)", min_value=0.0, max_value=1.0,
+                                             value=0.02, step=0.01, format="%.2f", key="ga_pm")
+
+        c5, c6, c7, c8 = st.columns(4)
+        with c5:
+            representation = st.selectbox("Representasi", ["Biner (Binary-coded)"], key="ga_representation")
+        with c6:
+            bits_per_variable = st.selectbox("Panjang Gen per Variabel", [8, 10, 12, 16, 20, 24],
+                                             index=3, format_func=lambda v: f"{v} bit",
+                                             key="ga_bits")
+        with c7:
+            st.markdown("**Rentang x**")
+            x_min_col, x_max_col = st.columns(2)
+            with x_min_col:
+                x_min = st.number_input("Min x", value=-10.0, step=1.0, key="ga_xmin", label_visibility="collapsed")
+            with x_max_col:
+                x_max = st.number_input("Max x", value=10.0, step=1.0, key="ga_xmax", label_visibility="collapsed")
+        with c8:
+            st.markdown("**Rentang y**")
+            y_min_col, y_max_col = st.columns(2)
+            with y_min_col:
+                y_min = st.number_input("Min y", value=-10.0, step=1.0, key="ga_ymin", label_visibility="collapsed")
+            with y_max_col:
+                y_max = st.number_input("Max y", value=10.0, step=1.0, key="ga_ymax", label_visibility="collapsed")
+
+        c9, c10 = st.columns([3, 1])
+        with c9:
+            run_ga = st.button("▶  Jalankan Genetic Algorithm", type="primary",
+                               use_container_width=True, key="run_ga")
+        with c10:
+            reset_ga = st.button("Reset", use_container_width=True, key="reset_ga")
+
+        if reset_ga:
+            st.session_state.pop("genetic_algorithm_result", None)
+            st.rerun()
+
+        if run_ga:
+            try:
+                with st.spinner("Menjalankan proses Genetic Algorithm..."):
+                    ga_result = run_genetic_algorithm(
+                        population_size=int(population_size),
+                        generations=int(generations),
+                        crossover_rate=float(crossover_rate),
+                        mutation_rate=float(mutation_rate),
+                        x_min=float(x_min),
+                        x_max=float(x_max),
+                        y_min=float(y_min),
+                        y_max=float(y_max),
+                        bits_per_variable=int(bits_per_variable),
+                        target_objective=1e-6,
+                        random_state=42,
+                        elitism=True,
+                    )
+                st.session_state.genetic_algorithm_result = ga_result
+                st.session_state.genetic_algorithm_settings = {
+                    "population_size": int(population_size),
+                    "generations": int(generations),
+                    "crossover_rate": float(crossover_rate),
+                    "mutation_rate": float(mutation_rate),
+                    "bits_per_variable": int(bits_per_variable),
+                    "x_min": float(x_min), "x_max": float(x_max),
+                    "y_min": float(y_min), "y_max": float(y_max),
+                }
+                st.success("Proses Genetic Algorithm selesai.")
+            except Exception as exc:
+                st.error(f"Genetic Algorithm gagal dijalankan: {exc}")
+
+    info_col, spacer_col = st.columns([1, 0.0001])
+    with info_col:
+        with st.container(border=True):
+            st.markdown("<div class='panel-title'><span>ⓘ</span>Informasi GA</div>",
+                        unsafe_allow_html=True)
+            st.markdown(
+                """
+                - **Kromosom:** `[x_bits | y_bits]` (dikodekan biner)
+                - **Fungsi objektif:** `f(x,y) = (x + 2y − 7)² + (2x + y − 5)²`
+                - **Tujuan:** Minimisasi `f(x,y)`
+                - **Fitness:** `1 / (1 + f(x,y))`
+                - **Seleksi:** Roulette-wheel selection
+                - **Crossover:** One-point crossover
+                - **Mutasi:** Bit-flip mutation
+                - **Replacement:** Generasi baru + elitism
+                - **Terminasi:** Generasi maksimum atau `f(x,y) ≤ 0.000001`
+                """
+            )
+
+    ga_result = st.session_state.get("genetic_algorithm_result")
+    if ga_result is None:
+        st.info("Atur parameter GA, lalu tekan **Jalankan Genetic Algorithm** untuk melihat hasil optimasi dan proses setiap generasi.")
+        return
+
+    # Prevent displaying an old result as if it used newly edited parameters.
+    current_settings = {
+        "population_size": int(population_size),
+        "generations": int(generations),
+        "crossover_rate": float(crossover_rate),
+        "mutation_rate": float(mutation_rate),
+        "bits_per_variable": int(bits_per_variable),
+        "x_min": float(x_min), "x_max": float(x_max),
+        "y_min": float(y_min), "y_max": float(y_max),
+    }
+    if current_settings != st.session_state.get("genetic_algorithm_settings"):
+        st.warning("Pengaturan berubah. Tekan **Jalankan Genetic Algorithm** kembali untuk memperbarui hasil.")
+        return
+
+    best = ga_result["best_individual"]
+    best_history = ga_result["best_history"]
+    history = ga_result["history"]
+
+    tab_result, tab_process, tab_final = st.tabs(
+        ["Hasil Optimasi", "Proses per Generasi", "Populasi Akhir"]
+    )
+
+    with tab_result:
+        st.markdown("<div class='section-title'>Hasil Optimasi (Solusi Terbaik)</div>",
+                    unsafe_allow_html=True)
+        r1, r2, r3, r4, r5 = st.columns(5)
+        r1.metric("Nilai x (terbaik)", f"{best['x (dec)']:.6f}")
+        r2.metric("Nilai y (terbaik)", f"{best['y (dec)']:.6f}")
+        r3.metric("f(x, y)", f"{best['f(x, y)']:.8f}")
+        r4.metric("Fitness (terbaik)", f"{best['Fitness']:.8f}")
+        r5.metric("Generasi konvergen", f"{ga_result['generations_completed']} / {generations}")
+
+        if ga_result["converged"]:
+            st.success("Target fungsi objektif tercapai.")
+        else:
+            st.info("Generasi maksimum tercapai sebelum target fungsi objektif terpenuhi.")
+
+        chart1, chart2 = st.columns(2)
+        with chart1:
+            st.markdown("**Perkembangan Fitness Terbaik**")
+            fig, ax = plt.subplots(figsize=(7, 3.4))
+            ax.plot(best_history["Generasi"], best_history["Fitness terbaik"],
+                    color=TEAL_LIGHT, marker="o", markersize=3, linewidth=2,
+                    label="Fitness terbaik")
+            ax.set_xlabel("Generasi")
+            ax.set_ylabel("Fitness")
+            ax.set_ylim(0, 1.05)
+            ax.grid(True, alpha=0.25)
+            ax.legend()
+            fig.tight_layout()
+            st.pyplot(fig, use_container_width=True)
+            plt.close(fig)
+        with chart2:
+            st.markdown("**Perkembangan Nilai Fungsi Objektif**")
+            fig, ax = plt.subplots(figsize=(7, 3.4))
+            objective_values = best_history["f(x, y) terbaik"].clip(lower=1e-15)
+            ax.plot(best_history["Generasi"], objective_values,
+                    color="#D27BE8", marker="o", markersize=3, linewidth=2,
+                    label="f(x, y) terbaik")
+            ax.set_xlabel("Generasi")
+            ax.set_ylabel("f(x, y)")
+            ax.set_yscale("log")
+            ax.grid(True, alpha=0.25)
+            ax.legend()
+            fig.tight_layout()
+            st.pyplot(fig, use_container_width=True)
+            plt.close(fig)
+
+        st.markdown("**Riwayat Solusi Terbaik**")
+        display_dataframe(best_history, use_container_width=True, hide_index=True)
+
+    with tab_process:
+        st.markdown("<div class='section-title'>Detail Proses per Generasi</div>",
+                    unsafe_allow_html=True)
+        available_generations = sorted(history["Generasi"].unique().tolist())
+        selected_generation = st.selectbox(
+            "Tampilkan Generasi",
+            available_generations,
+            format_func=lambda value: f"Generasi {value}",
+            key="ga_selected_generation",
+        )
+        generation_df = history[history["Generasi"] == selected_generation].drop(
+            columns=["Generasi", "Kromosom"]
+        ).reset_index(drop=True)
+        st.caption(
+            f"Generasi {selected_generation}: menampilkan {len(generation_df)} individu "
+            f"dengan kromosom biner, hasil decoding x dan y, fungsi objektif, dan fitness."
+        )
+        display_dataframe(generation_df, use_container_width=True, hide_index=True, height=440)
+        csv_data = generation_df.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "⬇ Unduh Generasi Ini (CSV)",
+            data=csv_data,
+            file_name=f"ga_generasi_{selected_generation}.csv",
+            mime="text/csv",
+            key="download_ga_generation",
+        )
+        all_csv = history.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "⬇ Unduh Semua Generasi (CSV)",
+            data=all_csv,
+            file_name="ga_semua_generasi.csv",
+            mime="text/csv",
+            key="download_ga_all",
+        )
+
+    with tab_final:
+        st.markdown("<div class='section-title'>Populasi Akhir</div>",
+                    unsafe_allow_html=True)
+        st.caption("Seluruh individu pada generasi terakhir setelah proses seleksi, crossover, mutasi, dan replacement.")
+        display_dataframe(ga_result["final_population"], use_container_width=True,
+                          hide_index=True, height=440)
+        final_csv = ga_result["final_population"].to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "⬇ Unduh Populasi Akhir (CSV)",
+            data=final_csv,
+            file_name="ga_populasi_akhir.csv",
+            mime="text/csv",
+            key="download_ga_final",
+        )
+
+
 # ============================================================
 # ROUTER
 # ============================================================
 if page == "Fuzzy Logic":
     render_fuzzy_logic()
-else:
+elif page == "Fuzzy Clustering":
     render_fuzzy_clustering()
+else:
+    render_genetic_algorithm()
