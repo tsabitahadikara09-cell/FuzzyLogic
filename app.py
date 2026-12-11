@@ -1,6 +1,7 @@
 import streamlit as st
 import pandas as pd
 import matplotlib.pyplot as plt
+from modules import fuzzy_logic as fuzzy_logic_backend
 
 from modules.fuzzy_logic import (
     run_fuzzy_inference,
@@ -12,6 +13,8 @@ from modules.fuzzy_clustering import (
     load_heart_disease_data,
     run_clustering,
 )
+
+from modules.genetic_algorithm import run_genetic_algorithm
 
 # ============================================================
 # PAGE CONFIGURATION
@@ -498,8 +501,8 @@ with st.sidebar:
     nav_logic_col = st.container()
     with nav_logic_col:
         if st.button(
-            ("•  " if st.session_state.main_navigation == "Fuzzy Logic" else "")
-            + "Fuzzy Logic",
+            "Fuzzy Logic",
+            icon=":material/tune:",
             key="nav_fuzzy_logic",
             type="primary" if st.session_state.main_navigation == "Fuzzy Logic" else "secondary",
             use_container_width=True,
@@ -510,8 +513,8 @@ with st.sidebar:
     nav_cluster_col = st.container()
     with nav_cluster_col:
         if st.button(
-            ("•  " if st.session_state.main_navigation == "Fuzzy Clustering" else "")
-            + "Fuzzy Clustering",
+            "Fuzzy Clustering",
+            icon=":material/hub:",
             key="nav_fuzzy_clustering",
             type="primary" if st.session_state.main_navigation == "Fuzzy Clustering" else "secondary",
             use_container_width=True,
@@ -519,7 +522,154 @@ with st.sidebar:
             st.session_state.main_navigation = "Fuzzy Clustering"
             st.rerun()
 
+    nav_ga_col = st.container()
+    with nav_ga_col:
+        if st.button(
+            "Genetic Algorithm",
+            icon=":material/biotech:",
+            key="nav_genetic_algorithm",
+            type="primary" if st.session_state.main_navigation == "Genetic Algorithm" else "secondary",
+            use_container_width=True,
+        ):
+            st.session_state.main_navigation = "Genetic Algorithm"
+            st.rerun()
+
     page = st.session_state.main_navigation
+
+# ============================================================
+# PAGE-SPECIFIC DARK THEME TOKENS
+# ============================================================
+THEMES = {
+    "Fuzzy Logic": {
+        "accent": "#4EA1FF", "accent_soft": "#183B65", "accent_glow": "rgba(78,161,255,.18)",
+        "accent2": "#79D0FF", "plot": ["#4EA1FF", "#F2B45B", "#54D6A0"],
+    },
+    "Fuzzy Clustering": {
+        "accent": "#20C997", "accent_soft": "#12483F", "accent_glow": "rgba(32,201,151,.18)",
+        "accent2": "#68E0BD", "plot": ["#20C997", "#51B7E8", "#B38BFA", "#F2B45B", "#F08BB4", "#8BD46E"],
+    },
+    "Genetic Algorithm": {
+        "accent": "#A78BFA", "accent_soft": "#38265F", "accent_glow": "rgba(167,139,250,.2)",
+        "accent2": "#D0BCFF", "plot": ["#A78BFA", "#53D6C8", "#F2B45B"],
+    },
+}
+ACTIVE_THEME = THEMES.get(page, THEMES["Fuzzy Logic"])
+ACCENT = ACTIVE_THEME["accent"]
+ACCENT_LIGHT = ACTIVE_THEME["accent2"]
+
+# Matplotlib defaults follow the active method so charts remain consistent.
+plt.rcParams.update({
+    "figure.facecolor": "#0B1424", "axes.facecolor": "#101D31",
+    "axes.edgecolor": "#34445D", "axes.labelcolor": "#E6EDF7",
+    "axes.titlecolor": "#F5F7FC", "xtick.color": "#B7C3D5",
+    "ytick.color": "#B7C3D5", "text.color": "#E6EDF7",
+    "grid.color": "#34445D", "grid.alpha": 0.42,
+    "legend.facecolor": "#142238", "legend.edgecolor": "#34445D",
+    "savefig.facecolor": "#0B1424", "axes.prop_cycle": plt.cycler(color=ACTIVE_THEME["plot"]),
+})
+# Recolor the existing Fuzzy Logic plotting helpers without changing their calculations.
+fuzzy_logic_backend.COLORS.update({
+    "Low": ACTIVE_THEME["plot"][0],
+    "Medium": ACTIVE_THEME["plot"][1 % len(ACTIVE_THEME["plot"])],
+    "High": ACTIVE_THEME["plot"][2 % len(ACTIVE_THEME["plot"])],
+    "Slow": ACTIVE_THEME["plot"][0],
+    "Fast": ACTIVE_THEME["plot"][2 % len(ACTIVE_THEME["plot"])],
+})
+
+st.markdown(
+    f"""
+    <style>
+    :root {{
+      --accent: {ACCENT}; --accent-soft: {ACTIVE_THEME['accent_soft']};
+      --accent-glow: {ACTIVE_THEME['accent_glow']}; --accent-light: {ACCENT_LIGHT};
+      color-scheme: dark;
+    }}
+    html, body, [data-testid="stAppViewContainer"], .stApp {{
+      background: #080F1D !important; color: #E8EEF8 !important;
+      font-family: Inter, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif !important;
+      font-size: 15px !important;
+    }}
+    [data-testid="stMain"] {{ background: transparent !important; }}
+    [data-testid="stHeader"] {{ background: rgba(8,15,29,.96) !important; }}
+    [data-testid="stSidebar"] {{
+      background: linear-gradient(180deg,#0B1424 0%,#0D192B 100%) !important;
+      border-right: 1px solid #25334A !important;
+    }}
+    [data-testid="stSidebar"] > div:first-child {{ padding: 1.5rem .9rem 1rem !important; }}
+    .brand-title {{ font-size: 1.42rem !important; letter-spacing: -.035em; }}
+    .student-line {{ color:#AAB8CC !important; font-size:.78rem !important; }}
+    [data-testid="stSidebar"] .stButton > button {{
+      min-height: 48px !important; border-radius: 12px !important;
+      display:flex !important; justify-content:flex-start !important; gap:.65rem !important;
+      font-size:.91rem !important; font-weight:650 !important;
+      background:#111F33 !important; border:1px solid #2B3A52 !important;
+      color:#DCE6F4 !important; transition:all .18s ease !important;
+    }}
+    [data-testid="stSidebar"] .stButton > button[kind="primary"] {{
+      background:linear-gradient(110deg,var(--accent-soft),#17243A) !important;
+      border:1px solid var(--accent) !important; color:#FFFFFF !important;
+      box-shadow:0 0 0 1px var(--accent-glow),0 8px 24px rgba(0,0,0,.16) !important;
+    }}
+    [data-testid="stSidebar"] .stButton > button:hover {{ border-color:var(--accent) !important; }}
+    .hero {{ padding:.3rem 0 1rem !important; }}
+    .hero h1 {{ font-size:clamp(1.75rem,2.3vw,2.25rem) !important; font-weight:750 !important; letter-spacing:-.045em !important; color:#F5F7FC !important; }}
+    .hero p {{ color:#AAB8CC !important; font-size:.96rem !important; line-height:1.55 !important; }}
+    .section-title {{ color:#F0F4FB !important; font-size:1.05rem !important; font-weight:700 !important; margin:.35rem 0 .8rem !important; }}
+    .panel-title,.settings-title {{ color:#F3F6FC !important; font-size:.96rem !important; font-weight:700 !important; border-color:#293951 !important; }}
+    .panel-title span,.teal-heading {{ color:var(--accent-light) !important; }}
+    div[data-testid="stVerticalBlockBorderWrapper"] {{
+      background:linear-gradient(145deg,#111E32 0%,#0E1A2C 100%) !important;
+      border:1px solid #2A3951 !important; border-radius:15px !important;
+      box-shadow:0 10px 28px rgba(0,0,0,.13) !important;
+    }}
+    .settings-card,.info-row,.rule-summary {{ background:#111F33 !important; border-color:#2B3A52 !important; color:#E1E9F5 !important; }}
+    .result-header {{ background:linear-gradient(100deg,var(--accent-soft),#17243A) !important; border-color:var(--accent) !important; color:#FFFFFF !important; }}
+    .result-value {{ background:linear-gradient(145deg,var(--accent-soft),#14243A) !important; border-color:var(--accent) !important; }}
+    .result-number,.alpha-chip {{ color:var(--accent-light) !important; }}
+    .rule-chip {{ background:var(--accent-soft) !important; border:1px solid var(--accent) !important; color:#FFFFFF !important; }}
+    .alpha-chip {{ background:#0C1728 !important; border-color:var(--accent) !important; }}
+    .stButton > button, [data-testid="stDownloadButton"] > button {{
+      min-height:42px !important; border-radius:10px !important;
+      background:#142238 !important; border:1px solid #34445D !important;
+      color:#F0F4FA !important; font-weight:650 !important;
+    }}
+    .stButton > button[kind="primary"], [data-testid="stDownloadButton"] > button {{
+      background:linear-gradient(105deg,var(--accent-soft),#1A2A43) !important;
+      border:1px solid var(--accent) !important; color:#FFFFFF !important;
+    }}
+    .stButton > button:hover,[data-testid="stDownloadButton"] > button:hover {{ border-color:var(--accent-light) !important; color:#FFFFFF !important; }}
+    label,[data-testid="stMarkdownContainer"] p,[data-testid="stMarkdownContainer"] li,
+    [data-testid="stMarkdownContainer"] span,.stCaption {{ color:#D5DFED !important; }}
+    [data-testid="stWidgetLabel"] p {{ color:#D5DFED !important; font-size:.83rem !important; font-weight:600 !important; }}
+    input,textarea,[data-baseweb="select"] > div {{
+      background:#101F34 !important; color:#F1F5FB !important;
+      border-color:#3A4B65 !important; border-radius:9px !important;
+    }}
+    input:disabled {{ color:#9AAAC0 !important; -webkit-text-fill-color:#9AAAC0 !important; }}
+    [data-testid="stNumberInput"] button {{ background:#1A2A41 !important; color:#EAF0F8 !important; border-color:#3A4B65 !important; }}
+    [data-testid="stSlider"] [role="slider"] {{ background:var(--accent) !important; border-color:var(--accent) !important; }}
+    [data-testid="stTabs"] [data-baseweb="tab-list"] {{ border-bottom:1px solid #2B3A52 !important; gap:.8rem !important; }}
+    [data-testid="stTabs"] button,[data-testid="stTabs"] button p {{ color:#B8C5D8 !important; font-size:.87rem !important; font-weight:650 !important; opacity:1 !important; }}
+    [data-testid="stTabs"] button[aria-selected="true"],[data-testid="stTabs"] button[aria-selected="true"] p {{ color:var(--accent-light) !important; border-color:var(--accent) !important; }}
+    [data-testid="stMetric"] {{ background:#111F33 !important; border:1px solid #2B3A52 !important; border-radius:12px !important; padding:.75rem !important; }}
+    [data-testid="stMetricLabel"] {{ color:#AAB8CC !important; }}
+    [data-testid="stMetricValue"] {{ color:var(--accent-light) !important; font-size:1.55rem !important; }}
+    [data-testid="stAlert"] {{ background:#111F33 !important; border:1px solid #34445D !important; border-radius:11px !important; }}
+    [data-testid="stAlert"] * {{ color:#EDF3FA !important; }}
+    [data-testid="stDataFrame"],[data-testid="stTable"] {{ background:#101D31 !important; border:1px solid #34445D !important; border-radius:10px !important; }}
+    [data-testid="stDataFrame"] iframe {{ color-scheme:dark !important; }}
+    [data-testid="stTable"] table,[data-testid="stTable"] td {{ background:#101D31 !important; color:#EAF0F8 !important; border-color:#34445D !important; }}
+    [data-testid="stTable"] th {{ background:#1A2A41 !important; color:#FFFFFF !important; border-color:#34445D !important; }}
+    [data-testid="stExpander"] {{ border:1px solid #2B3A52 !important; border-radius:11px !important; }}
+    [data-testid="stExpander"] summary p {{ color:#E5ECF6 !important; }}
+    [data-testid="stCaptionContainer"] p {{ color:#9EADC2 !important; font-size:.78rem !important; line-height:1.5 !important; }}
+    [data-testid="stCode"] {{ background:#0B1627 !important; }}
+    [data-testid="stSelectbox"] svg,[data-testid="stNumberInput"] svg {{ fill:#DCE6F4 !important; }}
+    @media(max-width:900px) {{ .hero h1 {{font-size:1.65rem !important;}} [data-testid="stMetricValue"] {{font-size:1.25rem !important;}} }}
+    </style>
+    """,
+    unsafe_allow_html=True,
+)
 
 # ============================================================
 # HELPER: PANEL HEADING
@@ -1163,7 +1313,7 @@ def render_fuzzy_clustering():
                     raw_df[x_feature],
                     raw_df[y_feature],
                     s=34,
-                    color="#168FE0",
+                    color=ACCENT,
                     alpha=0.88,
                     edgecolors="none",
                 )
@@ -1182,9 +1332,9 @@ def render_fuzzy_clustering():
                 )
                 fig, ax = plt.subplots(figsize=(7.0, 4.7))
                 cluster_colors = [
-                    "#FF3434", "#FFAA16", "#12C96B", "#25A7E8",
-                    "#B46BEB", "#E65CA8", "#C6D92D", "#E87935",
-                    "#56C7C7", "#A8B2C0",
+                    "#20C997", "#51B7E8", "#B38BFA", "#F2B45B",
+                    "#F08BB4", "#8BD46E", "#62C5D8", "#D69AE8",
+                    "#A8C7E8", "#C5D2E4",
                 ]
 
                 for cluster_id in range(cluster_count):
@@ -1241,125 +1391,122 @@ def render_fuzzy_clustering():
         )
 
     # --------------------------------------------------------
-    # TAB 2: MEMBERSHIP MATRIX PER ITERATION
+    # TAB 2: MEMBERSHIP MATRIX
     # --------------------------------------------------------
     with tab_membership:
         st.markdown(
-            "<div class='section-title'>Membership Matrix Setiap Iterasi</div>",
+            "<div class='section-title'>Membership Matrix</div>",
             unsafe_allow_html=True,
         )
         st.write(
-            "Pilih iterasi untuk melihat seluruh nilai membership setiap data "
-            "terhadap semua cluster. Setiap iterasi menampilkan matriks lengkap, "
-            "bukan hanya beberapa sampel."
+            "Matriks derajat keanggotaan setiap data terhadap seluruh cluster. "
+            "Jumlah derajat keanggotaan pada setiap baris bernilai 1."
         )
 
-        membership_history = clustering_result.get("membership_history", [])
-        if not membership_history:
+        feature_result = clustering_result["features"].copy()
+        expected_count = len(clustering_result["centers"])
+
+        # Pastikan kolom membership tersedia. Backend versi lama mungkin hanya
+        # mengembalikan matriks membership, sehingga kolom dibuat dari matriks
+        # tersebut. Jumlah cluster selalu mengikuti hasil FCM, bukan kontrol UI.
+        membership_columns = sorted(
+            [
+                col for col in feature_result.columns
+                if str(col).startswith("Membership C")
+            ],
+            key=lambda col: int(str(col).rsplit("C", 1)[-1]),
+        )
+
+        if len(membership_columns) != expected_count:
+            membership_values = clustering_result.get("membership")
+            if membership_values is None:
+                membership_values = clustering_result.get("membership_matrix")
+
+            if membership_values is not None:
+                membership_values = pd.DataFrame(membership_values)
+                # FCM dari backend mengembalikan membership dalam orientasi
+                # jumlah_data x jumlah_cluster untuk kebutuhan tampilan.
+                if membership_values.shape == (expected_count, len(feature_result)):
+                    membership_values = membership_values.T
+
+                if membership_values.shape == (len(feature_result), expected_count):
+                    membership_columns = [
+                        f"Membership C{i}" for i in range(expected_count)
+                    ]
+                    for index, column in enumerate(membership_columns):
+                        feature_result[column] = pd.to_numeric(
+                            membership_values.iloc[:, index], errors="coerce"
+                        ).to_numpy()
+                else:
+                    st.error(
+                        "Ukuran matriks membership tidak cocok dengan jumlah "
+                        "data dan cluster. Jalankan ulang clustering."
+                    )
+                    st.stop()
+            else:
+                st.error(
+                    "Kolom membership tidak ditemukan pada hasil backend. "
+                    "Pastikan modules/fuzzy_clustering.py yang terbaru sudah "
+                    "diunggah ke GitHub, lalu jalankan ulang clustering."
+                )
+                st.stop()
+
+        required_columns = ["thalach", "oldpeak", "Cluster"] + membership_columns
+        missing_columns = [
+            column for column in required_columns
+            if column not in feature_result.columns
+        ]
+        if missing_columns:
             st.error(
-                "Riwayat membership per iterasi belum tersedia. Pastikan "
-                "modules/fuzzy_clustering.py sudah diperbarui, lalu jalankan "
-                "Run Clustering kembali."
+                "Kolom hasil clustering tidak lengkap: "
+                + ", ".join(missing_columns)
             )
             st.stop()
 
-        iteration_count = len(membership_history)
-        cluster_count = len(clustering_result["centers"])
-        sample_count = len(clustering_result["data"])
-        cluster_columns = [f"Membership C{i}" for i in range(cluster_count)]
+        membership_df = feature_result[required_columns].copy()
+        membership_df.insert(
+            0,
+            "Data",
+            range(1, len(membership_df) + 1),
+        )
+        membership_df = membership_df.rename(
+            columns={
+                "thalach": "Thalach",
+                "oldpeak": "Oldpeak",
+                "Cluster": "Cluster Dominan",
+            }
+        )
+        membership_df["Cluster Dominan"] = membership_df[
+            "Cluster Dominan"
+        ].map(lambda value: f"Cluster {int(value)}")
 
-        info_cols = st.columns(3)
-        info_cols[0].metric("Total Iterasi", iteration_count)
-        info_cols[1].metric("Jumlah Data", sample_count)
-        info_cols[2].metric("Jumlah Cluster", cluster_count)
-
-        selected_iteration = st.selectbox(
-            "Pilih Iterasi",
-            options=list(range(1, iteration_count + 1)),
-            format_func=lambda value: f"Iterasi {value} dari {iteration_count}",
-            key="membership_iteration_choice",
-        )
-
-        selected_membership = pd.DataFrame(
-            membership_history[selected_iteration - 1],
-            columns=cluster_columns,
-        )
-        iteration_data = clustering_result["data"][["thalach", "oldpeak"]].reset_index(drop=True)
-        iteration_table = pd.concat(
-            [iteration_data, selected_membership],
-            axis=1,
-        )
-        iteration_table.insert(0, "Data", range(1, sample_count + 1))
-        iteration_table.insert(
-            3,
-            "Cluster Dominan",
-            [f"Cluster {int(value)}" for value in selected_membership.to_numpy().argmax(axis=1)],
-        )
-        iteration_table = iteration_table.rename(
-            columns={"thalach": "Thalach", "oldpeak": "Oldpeak"}
-        )
-
-        st.markdown(f"**Membership Matrix — Iterasi {selected_iteration}**")
         st.caption(
-            f"Menampilkan {len(iteration_table)} data × {cluster_count} kolom membership. "
-            "Cluster Dominan hanya menunjukkan nilai membership terbesar pada iterasi terpilih."
+            "Setiap baris adalah satu titik/pasien pada grafik. "
+            "Cluster Dominan adalah cluster dengan nilai membership tertinggi; "
+            "kolom Membership C0, C1, dan seterusnya tetap menunjukkan "
+            "derajat keanggotaan fuzzy pada semua cluster."
         )
         display_dataframe(
-            iteration_table.round(6),
+            membership_df.round(4),
             use_container_width=True,
-            height=520,
+            height=470,
         )
 
-        row_totals = selected_membership.sum(axis=1)
+        # Pemeriksaan jumlah membership setiap data harus mendekati 1.
+        row_totals = feature_result[membership_columns].sum(axis=1)
         st.caption(
-            "Pemeriksaan normalisasi: jumlah membership setiap data seharusnya mendekati 1. "
-            f"Rentang pada iterasi ini: {row_totals.min():.8f}–{row_totals.max():.8f}."
+            "Jumlah membership per data mendekati 1. "
+            f"Rentang hasil pemeriksaan: {row_totals.min():.6f}–"
+            f"{row_totals.max():.6f}."
         )
 
-        selected_csv = iteration_table.to_csv(index=False).encode("utf-8")
+        csv_membership = membership_df.to_csv(index=False).encode("utf-8")
         st.download_button(
-            f"Download Membership Iterasi {selected_iteration} (CSV)",
-            data=selected_csv,
-            file_name=f"membership_matrix_iterasi_{selected_iteration}.csv",
+            "Download Membership Matrix (CSV)",
+            data=csv_membership,
+            file_name="membership_matrix_fcm.csv",
             mime="text/csv",
-        )
-
-        # Gabungkan semua iterasi ke satu file agar dosen dapat memeriksa
-        # seluruh data dan seluruh nilai membership dari iterasi 1 sampai akhir.
-        all_iterations = []
-        for iteration_index, matrix_values in enumerate(membership_history, start=1):
-            membership_frame = pd.DataFrame(matrix_values, columns=cluster_columns)
-            full_frame = pd.concat(
-                [
-                    clustering_result["data"][["thalach", "oldpeak"]].reset_index(drop=True),
-                    membership_frame,
-                ],
-                axis=1,
-            )
-            full_frame.insert(0, "Iterasi", iteration_index)
-            full_frame.insert(1, "Data", range(1, sample_count + 1))
-            full_frame.insert(
-                4,
-                "Cluster Dominan",
-                [f"Cluster {int(value)}" for value in membership_frame.to_numpy().argmax(axis=1)],
-            )
-            all_iterations.append(full_frame)
-
-        all_iterations_df = pd.concat(all_iterations, ignore_index=True)
-        all_iterations_df = all_iterations_df.rename(
-            columns={"thalach": "Thalach", "oldpeak": "Oldpeak"}
-        )
-        all_iterations_csv = all_iterations_df.to_csv(index=False).encode("utf-8")
-        st.download_button(
-            "Download Semua Membership Matrix (Iterasi 1–akhir)",
-            data=all_iterations_csv,
-            file_name="seluruh_membership_matrix_semua_iterasi.csv",
-            mime="text/csv",
-        )
-        st.caption(
-            f"File gabungan berisi {len(all_iterations_df)} baris "
-            f"({iteration_count} iterasi × {sample_count} data). "
-            "Jumlah kolom Membership C mengikuti jumlah cluster yang dipilih."
+            use_container_width=False,
         )
 
     # --------------------------------------------------------
@@ -1403,10 +1550,285 @@ def render_fuzzy_clustering():
         )
 
 
+
+
+# ============================================================
+# GENETIC ALGORITHM PAGE
+# ============================================================
+def render_genetic_algorithm():
+    st.markdown(
+        """
+        <div class="hero">
+            <h1>Genetic Algorithm (GA)</h1>
+            <p>Optimasi nilai variabel x dan y menggunakan Genetic Algorithm
+            untuk meminimalkan persamaan.</p>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    st.markdown(
+        r"""
+        <div class="info-row" style="text-align:center;font-size:1.15rem;font-weight:750;">
+            (x + 2y − 7)² + (2x + y − 5)² = 0
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+    with st.container(border=True):
+        st.markdown("<div class='panel-title'><span>GA</span>Pengaturan Genetic Algorithm</div>",
+                    unsafe_allow_html=True)
+        c1, c2, c3, c4 = st.columns(4)
+        with c1:
+            population_size = st.number_input("Ukuran Populasi", min_value=2, max_value=500,
+                                              value=50, step=1, key="ga_population")
+        with c2:
+            generations = st.number_input("Jumlah Generasi (Max)", min_value=1, max_value=5000,
+                                          value=100, step=10, key="ga_generations")
+        with c3:
+            crossover_rate = st.number_input("Crossover Rate (Pc)", min_value=0.0, max_value=1.0,
+                                              value=0.80, step=0.05, format="%.2f", key="ga_pc")
+        with c4:
+            mutation_rate = st.number_input("Mutation Rate (Pm)", min_value=0.0, max_value=1.0,
+                                             value=0.03125, step=0.001, format="%.5f", key="ga_pm")
+
+        c5, c6, c7, c8 = st.columns(4)
+        with c5:
+            representation = st.selectbox("Representasi", ["Biner (Binary-coded)"], key="ga_representation")
+        with c6:
+            bits_per_variable = st.selectbox("Panjang Gen per Variabel", [8, 10, 12, 16, 20, 24],
+                                             index=3, format_func=lambda v: f"{v} bit",
+                                             key="ga_bits")
+        with c7:
+            st.markdown("**Rentang x**")
+            x_min_col, x_max_col = st.columns(2)
+            with x_min_col:
+                x_min = st.number_input("Min x", value=-10.0, step=1.0, key="ga_xmin", label_visibility="collapsed")
+            with x_max_col:
+                x_max = st.number_input("Max x", value=10.0, step=1.0, key="ga_xmax", label_visibility="collapsed")
+        with c8:
+            st.markdown("**Rentang y**")
+            y_min_col, y_max_col = st.columns(2)
+            with y_min_col:
+                y_min = st.number_input("Min y", value=-10.0, step=1.0, key="ga_ymin", label_visibility="collapsed")
+            with y_max_col:
+                y_max = st.number_input("Max y", value=10.0, step=1.0, key="ga_ymax", label_visibility="collapsed")
+
+        c9, c10, c11, c12 = st.columns([1, 1, 3, 1])
+        with c9:
+            elitism_count = st.number_input("Jumlah Elitism", min_value=0,
+                                             max_value=int(population_size) - 1,
+                                             value=min(1, int(population_size) - 1),
+                                             step=1, key="ga_elitism")
+        with c10:
+            stagnation_limit = st.number_input("Batas Stagnasi", min_value=1,
+                                                max_value=500, value=20,
+                                                step=1, key="ga_stagnation")
+        with c11:
+            run_ga = st.button("Jalankan Genetic Algorithm", icon=":material/play_arrow:", type="primary",
+                               use_container_width=True, key="run_ga")
+        with c12:
+            reset_ga = st.button("Reset", use_container_width=True, key="reset_ga")
+
+        if reset_ga:
+            st.session_state.pop("genetic_algorithm_result", None)
+            st.rerun()
+
+        if run_ga:
+            try:
+                with st.spinner("Menjalankan proses Genetic Algorithm..."):
+                    ga_result = run_genetic_algorithm(
+                        population_size=int(population_size),
+                        generations=int(generations),
+                        crossover_rate=float(crossover_rate),
+                        mutation_rate=float(mutation_rate),
+                        x_min=float(x_min),
+                        x_max=float(x_max),
+                        y_min=float(y_min),
+                        y_max=float(y_max),
+                        bits_per_variable=int(bits_per_variable),
+                        target_objective=1e-6,
+                        random_state=42,
+                        elitism_count=int(elitism_count),
+                        stagnation_limit=int(stagnation_limit),
+                    )
+                st.session_state.genetic_algorithm_result = ga_result
+                st.session_state.genetic_algorithm_settings = {
+                    "population_size": int(population_size),
+                    "generations": int(generations),
+                    "crossover_rate": float(crossover_rate),
+                    "mutation_rate": float(mutation_rate),
+                    "elitism_count": int(elitism_count),
+                    "stagnation_limit": int(stagnation_limit),
+                    "bits_per_variable": int(bits_per_variable),
+                    "x_min": float(x_min), "x_max": float(x_max),
+                    "y_min": float(y_min), "y_max": float(y_max),
+                }
+                st.success("Proses Genetic Algorithm selesai.")
+            except Exception as exc:
+                st.error(f"Genetic Algorithm gagal dijalankan: {exc}")
+
+    info_col = st.container()
+    with info_col:
+        with st.container(border=True):
+            st.markdown("<div class='panel-title'><span>INFO</span>Informasi GA</div>",
+                        unsafe_allow_html=True)
+            st.markdown(
+                """
+                - **Kromosom:** `[x_bits | y_bits]` (dikodekan biner)
+                - **Fungsi objektif:** `f(x,y) = (x + 2y − 7)² + (2x + y − 5)²`
+                - **Tujuan:** Minimisasi `f(x,y)`
+                - **Fitness:** `1 / (1 + f(x,y))` (transformasi untuk minimisasi)
+                - **Seleksi parent:** Roulette-wheel selection
+                - **Crossover:** One-point crossover
+                - **Mutasi:** Bit-flip mutation
+                - **Replacement:** Generational replacement + elitism
+                - **Terminasi:** Maksimum generasi, target objektif, atau stagnasi
+                - **Mutation rate acuan:** `1/L`, dengan `L` panjang kromosom total
+                """
+            )
+
+    ga_result = st.session_state.get("genetic_algorithm_result")
+    if ga_result is None:
+        st.info("Atur parameter GA, lalu tekan **Jalankan Genetic Algorithm** untuk melihat hasil optimasi dan proses setiap generasi.")
+        return
+
+    # Prevent displaying an old result as if it used newly edited parameters.
+    current_settings = {
+        "population_size": int(population_size),
+        "generations": int(generations),
+        "crossover_rate": float(crossover_rate),
+        "mutation_rate": float(mutation_rate),
+        "elitism_count": int(elitism_count),
+        "stagnation_limit": int(stagnation_limit),
+        "bits_per_variable": int(bits_per_variable),
+        "x_min": float(x_min), "x_max": float(x_max),
+        "y_min": float(y_min), "y_max": float(y_max),
+    }
+    if current_settings != st.session_state.get("genetic_algorithm_settings"):
+        st.warning("Pengaturan berubah. Tekan **Jalankan Genetic Algorithm** kembali untuk memperbarui hasil.")
+        return
+
+    best = ga_result["best_individual"]
+    best_history = ga_result["best_history"]
+    history = ga_result["history"]
+
+    tab_result, tab_process, tab_final = st.tabs(
+        ["Hasil Optimasi", "Proses per Generasi", "Populasi Akhir"]
+    )
+
+    with tab_result:
+        st.markdown("<div class='section-title'>Hasil Optimasi (Solusi Terbaik)</div>",
+                    unsafe_allow_html=True)
+        r1, r2, r3, r4, r5 = st.columns(5)
+        r1.metric("Nilai x (terbaik)", f"{best['x (dec)']:.6f}")
+        r2.metric("Nilai y (terbaik)", f"{best['y (dec)']:.6f}")
+        r3.metric("f(x, y)", f"{best['f(x, y)']:.8f}")
+        r4.metric("Fitness (terbaik)", f"{best['Fitness']:.8f}")
+        r5.metric("Generasi konvergen", f"{ga_result['generations_completed']} / {generations}")
+
+        st.caption(f"Alasan berhenti: {ga_result['stop_reason']}. "
+                   f"Riwayat mencakup generasi 0 sampai {ga_result['generations_completed']}.")
+        if ga_result["converged"]:
+            st.success("Target fungsi objektif tercapai.")
+        else:
+            st.info("Proses berhenti sesuai kondisi terminasi yang dipilih.")
+
+        chart1, chart2 = st.columns(2)
+        with chart1:
+            st.markdown("**Perkembangan Fitness Terbaik**")
+            fig, ax = plt.subplots(figsize=(7, 3.4))
+            ax.plot(best_history["Generasi"], best_history["Fitness terbaik"],
+                    color=ACCENT_LIGHT, marker="o", markersize=3, linewidth=2,
+                    label="Fitness terbaik")
+            ax.plot(best_history["Generasi"], best_history["Fitness rata-rata"],
+                    color="#53D6C8", marker=".", markersize=3, linewidth=1.5,
+                    label="Fitness rata-rata")
+            ax.set_xlabel("Generasi")
+            ax.set_ylabel("Fitness")
+            ax.set_ylim(0, 1.05)
+            ax.grid(True, alpha=0.25)
+            ax.legend()
+            fig.tight_layout()
+            st.pyplot(fig, use_container_width=True)
+            plt.close(fig)
+        with chart2:
+            st.markdown("**Perkembangan Nilai Fungsi Objektif**")
+            fig, ax = plt.subplots(figsize=(7, 3.4))
+            objective_values = best_history["f(x, y) terbaik"].clip(lower=1e-15)
+            ax.plot(best_history["Generasi"], objective_values,
+                    color=ACCENT, marker="o", markersize=3, linewidth=2,
+                    label="f(x, y) terbaik")
+            ax.set_xlabel("Generasi")
+            ax.set_ylabel("f(x, y)")
+            ax.set_yscale("log")
+            ax.grid(True, alpha=0.25)
+            ax.legend()
+            fig.tight_layout()
+            st.pyplot(fig, use_container_width=True)
+            plt.close(fig)
+
+        st.markdown("**Riwayat Solusi Terbaik**")
+        display_dataframe(best_history, use_container_width=True, hide_index=True)
+
+    with tab_process:
+        st.markdown("<div class='section-title'>Detail Proses per Generasi</div>",
+                    unsafe_allow_html=True)
+        available_generations = sorted(history["Generasi"].unique().tolist())
+        selected_generation = st.selectbox(
+            "Tampilkan Generasi",
+            available_generations,
+            format_func=lambda value: f"Generasi {value}",
+            key="ga_selected_generation",
+        )
+        generation_df = history[history["Generasi"] == selected_generation].drop(
+            columns=["Generasi"]
+        ).reset_index(drop=True)
+        st.caption(
+            f"Generasi {selected_generation}: menampilkan {len(generation_df)} individu "
+            f"dengan kromosom biner, hasil decoding x dan y, fungsi objektif, dan fitness."
+        )
+        display_dataframe(generation_df, use_container_width=True, hide_index=True, height=440)
+        csv_data = generation_df.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "Unduh Generasi Ini (CSV)",
+            data=csv_data,
+            file_name=f"ga_generasi_{selected_generation}.csv",
+            mime="text/csv",
+            key="download_ga_generation",
+        )
+        all_csv = history.to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "Unduh Semua Generasi (CSV)",
+            data=all_csv,
+            file_name="ga_semua_generasi.csv",
+            mime="text/csv",
+            key="download_ga_all",
+        )
+
+    with tab_final:
+        st.markdown("<div class='section-title'>Populasi Akhir</div>",
+                    unsafe_allow_html=True)
+        st.caption("Seluruh individu pada generasi terakhir setelah proses seleksi, crossover, mutasi, dan replacement.")
+        display_dataframe(ga_result["final_population"], use_container_width=True,
+                          hide_index=True, height=440)
+        final_csv = ga_result["final_population"].to_csv(index=False).encode("utf-8")
+        st.download_button(
+            "Unduh Populasi Akhir (CSV)",
+            data=final_csv,
+            file_name="ga_populasi_akhir.csv",
+            mime="text/csv",
+            key="download_ga_final",
+        )
+
+
 # ============================================================
 # ROUTER
 # ============================================================
 if page == "Fuzzy Logic":
     render_fuzzy_logic()
-else:
+elif page == "Fuzzy Clustering":
     render_fuzzy_clustering()
+else:
+    render_genetic_algorithm()
